@@ -1,0 +1,42 @@
+TASK: Fix a Further-claim problem in the auto transfer journey (status-10 hook is called with a stale journey on a Further claim). Implement the smallest possible change described below. Do not commit. Do not run any git command at all (not even read-only). No unit tests (the developer tests manually).
+
+RULES (apply to everything you write)
+- Follow the team convention: look at similar code first. Do not add new classes, DTOs or helper beans. Minimal new code, reuse existing methods and the existing variables. No refactoring outside the scope below. Do not change any existing behaviour that is not listed here.
+- Logging: use LOG.info with the prefix "[Auto Transfer]". Every log line must contain claimNo + occurrence (and journeyId / sequenceNo only if they are already available in scope). No personal data. No logging inside loops. Use LOG.error(String, Throwable) for errors.
+- For every changed method give: file + class + method + approximate line, what changed (before -> after), and why.
+- Local-only files must never be committed or touched: DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java, anything under agent-report/.
+
+BACKGROUND (already verified by code reading)
+- Hook: ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog(Claim, String claimStatus, ClaimCanonical, UserInfoForm). It is designed so that the canonical is passed ONLY for the first submission of a journey (status 10 from saveClaim). In that case, when canonical.getClaimJourney() != null, it takes the journey from the canonical, always picks the sequence with sequenceNo = 1, links it to the new claim, sets it PENDING, sets the journey to ERROR (initial state) and resets counters. Every other caller passes null and the hook then finds the sequence by claimNo + occurrence. At status 10 with a null canonical the hook returns without changing anything.
+- Problem: for a Further claim (ClaimRest.confirmMedical Further branch, popup or auto further, including Smart Claim constructAutoFurther), the canonical of the OLD claim is re-used to write the NEW claim. The Further branch only nulls claimId and occurrence, so canonical.claimJourney is still the journey loaded for the old claim. In ClaimServiceImpl.saveClaim, relinkJourneySequence (about L4935-4941) correctly moves the sequence of the old claim to the new claim number/occurrence, and then the status-10 hook call (about L5099-5100) receives the stale canonical, takes branch 1 and overwrites sequence 1 with the new claim (wrong when the old claim is on sequence >= 2).
+- Chosen fix: in saveClaim, when the journey relink was executed for this save, pass null instead of the canonical to the status-10 hook call. This matches the hook contract (canonical only for the first submission).
+
+CHANGE TO MAKE (only this)
+1. File: ClaimServiceImpl, method saveClaim (private, called from writeClaim), around L4935-4941 (relinkJourneySequence call) and L5099-5100 (hook call at status 10).
+   - Reuse the EXACT same condition that decides whether relinkJourneySequence is called (new claim, claimNo not blank, not simplify, doAutoFurther == "Y"). Do not write a new or different condition. Keep that decision in one local variable (for example a boolean) so that the relink and the hook call use the same value, without evaluating the condition twice differently.
+   - At the status-10 hook call (around L5099-5100): if that variable is true, pass null as the ClaimCanonical argument; otherwise pass exactly what is passed today. Nothing else about the call changes.
+   - Add one LOG.info "[Auto Transfer]" when the canonical is intentionally not passed, containing the new claimNo/occurrence and the previous claimNo/occurrence (and journeyId only if already available in scope). One line, no loop.
+2. Do NOT change: ClaimJourneyServiceImpl (the hook), ClaimRest.confirmMedical, relinkJourneySequence, cancelClaim, the first-submission flow (ClaimsSubmissionHelper.submitClaims, checkAndSaveClaimJourney), AutoTransferEngine, or any other caller of the hook.
+3. Keep behaviour identical for: first submission (canonical must still be passed), engine-created claims (canonical is null already), manual Copy Claim / Copy Remain / Copy Deduct, claims that are not in a journey, and the Further paths that do NOT go through the relink condition (checkCoverage / simplify, confirmClaimCS, PreAuth Review): they must behave exactly as today.
+
+VERIFY BY CODE READING AND REPORT (do not guess)
+a) Is the hook null-safe for a null ClaimCanonical at status 10 (no NullPointerException before the early return)? Quote the lines.
+b) Are there any OTHER calls of the hook inside saveClaim (or between the relink and the end of saveClaim), and which canonical do they pass?
+c) After the hook call, does saveClaim (or anything it calls before returning) read canonical.getClaimJourney()? If yes, is it affected by this change?
+d) Is the variable you reuse for the relink condition in scope at the hook call? If the two places are in different blocks, say how you kept them consistent with the minimum change.
+e) Confirm that for a Further started from a claim on sequence 1, the final link is still correct after the change (relink changes the sequence claimNo/occurrence, the hook no longer rewrites sequence 1) and list exactly what is no longer written for sequence 1 (status reset to PENDING, journey ERROR, counters 0/1, TRANSFERTRIGGERDT, SEQUENCESTARTDT, the audit message "Claim in condition of auto create - First Sequence Claim").
+
+OUTPUT STRUCTURE
+A) Table: File | Class.method | New/Changed | What changed (before -> after) | Why
+B) Reused code (the existing relink condition, existing log style, etc.)
+C) Not compiled / not verified points (the developer cannot compile in this environment because the build environment is broken; say clearly what could break at compile time)
+D) Manual UAT (UAT has auto transfer and auto further ON): SQL before/after on CLAIMJOURNEY and CLAIMJOURNEYSEQUENCE for the journey, plus a duplicate check (GROUP BY CLAIMNO, OCCURRENCE HAVING COUNT(*) > 1), and these tests with expected results:
+   T1 popup Further from the claim on sequence 2 (engine-created): only sequence 2 gets the new claimNo/occurrence, sequence 1 unchanged, journey not set to ERROR, no duplicate rows.
+   T2 auto Further from the claim on sequence 2: same expectation as T1.
+   T3 popup Further from the claim on sequence 1: sequence 1 gets the new claimNo/occurrence, nothing else on sequence 1 is reset.
+   T4 auto Further from the claim on sequence 1: same as T3.
+   T5 settle the Further claim (status 65/70): the engine creates sequence 3 correctly.
+   T6 open the Further popup and cancel: nothing changes.
+   T7 regression: first submission in condition of auto create still links sequence 1 (PENDING, journey ERROR then ONGOING at status 25).
+   Undo notes: never DELETE claims; cancel test claims through the normal flow; restore sequence and journey columns from the values recorded before the test, with approval of the owner of the UAT data.
+Add the note: "needs security review by a person before merge" (the change touches the Further / cancel flow).	
