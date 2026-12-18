@@ -1,28 +1,33 @@
 TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do not compile or run the app.
 
-GOAL
-Find out which CLAIMSTATUS value a NEW claim row has at the moment it is waiting in the Data Entry step, for three creation paths, and show the exact code that writes it.
+NEW INFORMATION (design owner of the journey tables, confirmed 2026-12-18)
+A status matrix (first sheet, "Update sheet on 02-Nov-26") defines the sequence and journey status for each claim status. Rows visible so far:
 
-PATHS TO CHECK
-1. Normal submission (Smart Claim and iClaim), e.g. /submitClaim in HCInternetRest / ClaimsSubmissionHelper.submitClaims / onClaimSubmissionCallback, down to ClaimServiceImpl.saveClaim.
-2. Manual copy (Copy Claim / Copy All, Copy Remain, Copy Deduct) in WorkflowRest: prepareCopiedClaim, copyCMiCClaim, saveCaseValidation, then ClaimRest/ClaimServiceImpl.writeClaim("C") and saveClaim.
-3. Auto transfer engine: AutoTransferEngine.createNextClaim -> writeClaim("C") -> saveClaim.
+1. Claim not created yet (on queue): sequence PENDING, journey ON_GOING. If the claim does not enter the auto-create condition: sequence PENDING -> DROP, journey COMPLETED.
+2-3. CLAIM_RECEIVED: sequence "Default (IN_PROGRESS)", journey ON_GOING. Note: "UI over 15 mins = ERROR". It used to be ERROR; it was changed to IN_PROGRESS.
+4-6. ASSESSMENT_IN_PROGRESS: sequence UNDER_ASSESSMENT, journey ON_GOING (if the claim has no sequence there is no journey).
+7-9. PENDING (claim status): sequence "Default (IN_PROGRESS)", journey ON_GOING, UI over 15 mins = ERROR.
+10. DECISION_IN_PROGRESS: sequence empty, journey NA.
+11-12. SETTLEMENT_IN_PROGRESS: if there is a next sequence: sequence SETTLEMENT_IN_PROGRESS, journey ON_GOING; if it is the final sequence in the journey: sequence COMPLETED, journey COMPLETED.
+Rows for 91 / 93 / 95 / 97 and the meaning of the "Start Sequence" and "Next Sequence (End Sequence)" column groups are NOT known yet. Do not guess them.
 
-QUESTIONS (answer each with file + class + method + approx line)
-Q1. For each path: what is the CLAIMSTATUS of the new CLAIM row right after it is created and while the case sits in Data Entry? Show the exact line that writes it (saveClaim insert, ~L5096 in ClaimServiceImpl, and any other writer).
-Q2. Does prepareCopiedClaim / copyCMiCClaim / the engine set, copy or reset claimStatus (or any status field) on the ClaimCanonical? If the old claim status is copied into the canonical, is it overwritten by saveClaim when the claim is inserted? Show the code.
-Q3. Is there any path (including processClaim, updateWork, routeOn, createWork, Case360 index fields, AI callbacks) that writes a status other than 10 to the new claim BEFORE the assessor opens Data Entry? Also list which status value the Case360 index / work item carries for this step if it is a claim status.
-Q4. Which exact steps change the status from 10 to 25 (e.g. confirmDataEntry, confirmMedical)? Confirm with the line where 25 is written.
-Q5. For path 1, does the journey hook (ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog) get called with status 10, and is the claimCanonical passed non-null (with claimJourney) or null? For paths 2 and 3, is it called, and with what canonical?
+Confirmed flow for a claim created by the auto transfer engine for sequence N+1:
+- right after creation: claim status Claim Received (10), sequence status IN_PROGRESS.
+- after the assessor does Confirm & Close in Data Entry: claim status Assessment in progress (25), sequence status UNDER_ASSESSMENT.
+
+QUESTIONS (answer each with file + class + method + approx line; tag every statement [confirmed] or [inferred])
+Q1. Where is the sequence status enum / constants defined (which module and file)? Does it contain IN_PROGRESS or SETTLEMENT_IN_PROGRESS? List every place that uses the sequence status values as strings or enum (Java, JPQL/HQL/SQL, JS, HTML, config, DB check constraints if visible) and say which would be affected by a new value IN_PROGRESS.
+Q2. Table: claim status | what ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog writes today to sequence and journey (status 10 first-sequence branch, 25, 40 if any, 65/70, 91, 93, 95, 97, ERROR) | what the matrix says | difference. Include the audit trail text. Do not propose code yet.
+Q3. AutoTransferEngine: list every place that reads or writes a sequence status (createNextClaim link block ~L313-326 which writes UNDER_ASSESSMENT with a "temporary" comment, the validator that requires the next sequence to be PENDING, lockSequenceForTransfer, STOP/DROP decisions, log lines). If the engine wrote IN_PROGRESS instead of UNDER_ASSESSMENT when it links the claim to sequence N+1, what would change for: (a) duplicate-creation guards (validator + TRANSFERTRIGGERDT lock), (b) the NEXT_SEQUENCE_NOT_PENDING stop, (c) the later hook call at status 25 (it finds the sequence by claimNo + occurrence: does it update the sequence regardless of its current status?), (d) the Further relink flow (relinkJourneySequence) and the G1 fix in saveClaim.
+Q4. Is there any code or query for "over 15 minutes = ERROR" (UI mapping, scheduler, view, repository query)? Where?
+Q5. Which claim status does the matrix word "PENDING" (rows 7-9) map to in ClaimCalculationEnum / the hook (for example 40)? Show the mapping.
 
 OUTPUT FORMAT
-A) Table: Path | Status at Data Entry | Writer (File | Class.method | approx line) | Confidence (high/medium/low)
-B) Code reused / read (short list)
-C) Unverified or uncertain points (say clearly what you could not confirm)
-D) Manual check for the developer: one read-only SQL that returns CLAIMNO, OCCURRENCE, CLAIMSTATUS for a claim created by each path (use placeholders for claim numbers) and the expected value.
+A) Tables for Q2 and Q3 as asked.
+B) Code read (short list).
+C) Unverified or uncertain points.
+D) Short list of questions that must go to the journey owner or the BA (the owner of the enum, who adds IN_PROGRESS, status for 91/93/95/97).
 
 RULES
-- Use the team conventions when naming things; there is no new code in this task.
-- Do not include any customer personal data (national ID, member ID, certificate number, policy number, names). Use only claim number, occurrence, journey id, sequence number, statuses.
-- Mark every statement as "confirmed by code" or "inferred". Do not guess.
-- Do not commit, do not touch local-only files (DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java local edits, agent-report/).
+- No customer personal data in the report. Use only claim number, occurrence, journey id, sequence number and statuses.
+- Do not commit. Do not touch local-only files (DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java local edits, agent-report/).
