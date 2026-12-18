@@ -1,41 +1,9 @@
-TASK: Add the missing journey hook call to the decline / not-applicable status write. Implement the smallest possible change described below. Do not commit. Do not run any git command at all (not even read-only). No unit tests (the developer tests manually).
+Hi [BA], 2 quick questions about the claim that the system creates automatically for the next sequence:
 
-RULES (apply to everything you write)
-- Follow the team convention: look at the existing call first and mirror it. No new classes, DTOs, helpers or beans. Minimal new code, reuse existing methods and fields. No refactoring outside the scope below. Do not change any existing behaviour that is not listed here.
-- Logging: LOG.info with the prefix "[Auto Transfer]"; every log line must contain claimNo + occurrence (and journeyId / sequenceNo only if already available in scope). No personal data. No logging inside loops. LOG.error(String, Throwable) for errors.
-- For every changed method give: file + class + method + approximate line, what changed (before -> after), and why.
-- Local-only files must never be committed or touched: DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java, anything under agent-report/. Do not leave any build output or test code behind.
+1) The new claim waits in Data Entry (claim status "Claims received"). What should the sequence status be at that time: PENDING or UNDER_ASSESSMENT? (Today we set UNDER_ASSESSMENT.)
 
-BACKGROUND (verified earlier by code reading and by the application log of a UAT run)
-- ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog(Claim, String claimStatus, ClaimCanonical, UserInfoForm) already has the branch for the decline / not-applicable statuses (65/70 -> COMPLETED, 91/93/95/97 -> the matching sequence status). It is called with the claim's own status only from SettlementServiceImpl.updateClaimStatus (about L5477).
-- ClaimServiceImpl.updateStatus (about L15903-15917) writes claim status 93 or 91 and then calls the auto transfer engine (about L15917), but it NEVER calls the hook. It is reached from ClaimServiceImpl.settleClaim (about L15887), ClaimRest.threadSettleClaim (about L10004) and ClaimsSubmissionHelper (about L2619). Result observed in UAT: a declined claim (status 93) in a journey leaves its sequence at UNDER_ASSESSMENT instead of DECLINED, and the journey never completes through the hook.
+2) When a claim in a journey is cancelled or reversed (97 or 95), should the sequence status change to CANCELLED or REVERSED? (Today it does not change.)
 
-CHANGE TO MAKE (only this)
-1. File: ClaimServiceImpl, method updateStatus (about L15903-15917).
-   - Call the hook exactly the way SettlementServiceImpl.updateClaimStatus calls it (look at that call first: how it builds the status string from the new claim status, which Claim object it passes, which UserInfoForm, and what it passes as the ClaimCanonical argument). Pass null as the ClaimCanonical argument.
-   - Place the call after the new status has been written and BEFORE the auto transfer engine call (about L15917), so that the sequence of the declined claim is already updated when the engine runs after commit.
-   - Reuse the injected journey service field that ClaimServiceImpl already uses for its other hook calls (about L4649 and L5107). Do not add a new field.
-   - Mirror the existing error handling and any config guard that SettlementServiceImpl uses around its hook call. Do not invent a new try/catch or a new guard. If SettlementServiceImpl has none, add none.
-   - Add one LOG.info with the prefix "[Auto Transfer]" just before the call, containing claimNo, occurrence and the status passed, so the developer can see it in the log.
-2. Do NOT change: ClaimJourneyServiceImpl (the hook), AutoTransferEngine, SettlementServiceImpl, the 95/97 reverse / cancel flows (ClaimRest.reverseClaim, deleteClaim), the first-submission flow, the Further flow, or any other caller of the hook.
+3) The new claim waits in Data Entry with claim status 10 ("Claims received") until the assessor confirms it. Please confirm this is expected.
 
-VERIFY BY CODE READING AND REPORT (do not guess)
-a) Exactly which Claim object, which status string and which UserInfoForm does SettlementServiceImpl.updateClaimStatus pass, and what do you pass in updateStatus? Show both calls side by side.
-b) Transaction: is updateStatus running inside the same transaction as the caller? If the hook throws, would the decline (status write, cancel, decision) be rolled back or break? Compare with what happens today in SettlementServiceImpl.updateClaimStatus for the same situation, and say whether the same behaviour is acceptable here.
-c) Double call: the CS OPD decline path writes 93 first through SettlementServiceImpl.updateClaimStatus (hook called) and then through ClaimServiceImpl.updateStatus. After your change the hook would run twice for the same claim and status. Is the hook idempotent for that case (sequence status stays the same, journey status unchanged, STATUSUPDATEDDT refreshed, audit trail line written twice or once)? Show the lines that decide it.
-d) When the claim is not in any journey, or its journey is not an auto transfer journey, does the hook return without any write and without an error? Quote the early-return lines.
-e) For status 91 (not applicable) and 93 (declined) say what the hook writes on the sequence and on the journey (including when the journey becomes COMPLETED), and whether the engine that runs afterwards (after commit) is affected by the sequence now being DECLINED / NOT_APPLICABLE instead of UNDER_ASSESSMENT.
-f) Merge risk: list any other code near updateStatus that could conflict with this change (for example another pending change of the same method), and say if the hook call is already present on another branch-visible path (search the workspace for other hook calls near decline handling).
-
-OUTPUT STRUCTURE
-A) Table: File | Class.method (approx line) | New/Changed | What changed (before -> after) | Why
-B) What you reused (the existing call, the existing injected field, the existing log style)
-C) Not compiled / unverified points (state confidence); say clearly what could fail at compile time
-D) Manual UAT (UAT has auto transfer ON; use a journey created for testing only, because each decline of a claim whose next sequence is PENDING makes the engine create a real claim): SQL placeholders before and after on CLAIMJOURNEYSEQUENCE, CLAIMJOURNEY and CLAIM, and these tests with expected results:
-   T1 decline all benefits of the sequence-1 claim (status 93): sequence 1 becomes DECLINED with STATUSUPDATEDDT = decision time; the log shows "Auto Transfer Sequence Status changes to DECLINED" before the engine line "registered after-commit trigger, status [93]"; the engine still creates the claim for sequence 2 and links it.
-   T2 all benefits not applicable (status 91): sequence 1 becomes NOT_APPLICABLE; the engine stops (status 91 is not supported) and the journey status follows the hook rule.
-   T3 CS OPD decline path (93 written twice): result is stable, no duplicate side effects.
-   T4 regression: a normal settle to 65 / 70 behaves exactly as before.
-   T5 a claim that is not in a journey is declined: no change, no error.
-   Undo notes: never DELETE claims; cancel test claims through the normal flow; restore journey and sequence columns from the values recorded before the test, with approval of the owner of the UAT data.
-Add the note: "needs security review by a person before merge" (the change touches claim decline and journey status).
+Thank you!
