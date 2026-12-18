@@ -1,0 +1,41 @@
+TASK: REPORT-ONLY investigation. Do NOT change any code. Do NOT run any git command (not even read-only). Do not commit. No unit tests.
+
+QUESTION
+When the auto claim transfer engine creates the claim for the NEXT sequence of a journey, does the code use the policy information of the NEXT sequence row (table CLAIMJOURNEYSEQUENCE: POLICYNO, PARTYID, MEMBERID, CERTNO) for the new claim, or does the new claim still inherit the policy number (and related data) from the previous claim that was copied?
+
+Follow the team convention when you reference code: for every finding give file + class + method + approximate line number. Do not include any personal data in your answer.
+
+WHAT TO CHECK (answer each one separately, with evidence from the code, not guesses)
+
+1. ENGINE FLOW
+   - Walk through AutoTransferEngine.createNextClaim (and the methods it calls: the copy of the previous claim in WorkflowRest, prepareCopiedClaim, copyCMiCClaim, writeClaim, etc.) in order. At each step say which policy-related values are read and where they come from.
+   - Does the engine read the next sequence row (POLICYNO, PARTYID, MEMBERID, CERTNO) at all? If yes, where and what is done with those values. If no, say so clearly.
+
+2. FIELD TABLE
+   For the new claim, for each of these fields say: value source (previous claim / next sequence row / policy or party snapshot / default), and whether the value is overwritten after the copy:
+   policyNo, certNo, memberId, partyId, policy owner party id, businessLine, ipdOpd, policy type or product, plan / package name (for example PAPACKAGENAME and the fromCopyFunc flag), policy dates, deductible/copay data (copyDeduct), benefit items, coverage / eligibility data, claim type, any other field that depends on the policy.
+
+3. MANUAL COPY COMPARISON
+   - In the manual Copy Claim / Copy Remain flow (user picks the policy in Data Entry, WorkflowRest around L585 and prepareCopiedClaim), where do the policy values of the new claim come from?
+   - List every policy-related difference between the manual copy and the engine copy.
+
+4. SCENARIOS (what happens today in each case, from the code)
+   a) next sequence has the SAME policy number as the previous claim
+   b) next sequence has a DIFFERENT policy number, same insured (for example the inpatient-benefit policy then the critical-illness policy, or the other way)
+   c) next sequence has a different party / member / cert than the previous claim
+   d) next sequence row has blank POLICYNO or PARTYID
+
+5. VALIDATION
+   - Is there any check that the policy of the new claim equals the policy of the next sequence row (before or after writeClaim)? What happens if they differ (error, stop, silent)?
+   - Are the sequence policy columns (POLICYNO, PARTYID, MEMBERID, CERTNO) filled when the journey is created? Where (class, method) and from what source? Is any of them used later by any code other than the engine?
+
+6. IMPACT
+   - If the new claim keeps the policy of the previous claim while the sequence row points to another policy, what would the assessor see in Data Entry, and which later steps would be wrong (eligibility, settlement, journey link)? Say what is inferred.
+
+OUTPUT STRUCTURE
+A) Findings table: Topic | File | Class.method (approx line) | What it does | Evidence
+B) The field table from question 2 and the scenario table from question 4
+C) Unverified or inferred points (state your confidence level)
+D) Short manual UAT checks with SQL placeholders (before/after on CLAIM and CLAIMJOURNEYSEQUENCE for the next sequence claim: compare the policy, party, member and cert values of the new claim with the sequence row) and the expected result
+
+No code changes. No git. No unit tests.
