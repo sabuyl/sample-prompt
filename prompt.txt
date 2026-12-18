@@ -1,41 +1,34 @@
-TASK: REPORT-ONLY investigation. Do NOT change any code. Do NOT run any git command (not even read-only). Do not commit. No unit tests.
+TASK: PROPOSAL ONLY. Do NOT modify, create or delete any file. Do NOT run any git command (not even read-only). Do not commit. Show the proposed code as snippets (before -> after) in your answer only, then STOP and wait for the developer's review. No unit tests.
 
-QUESTION
-When the auto claim transfer engine creates the claim for the NEXT sequence of a journey, does the code use the policy information of the NEXT sequence row (table CLAIMJOURNEYSEQUENCE: POLICYNO, PARTYID, MEMBERID, CERTNO) for the new claim, or does the new claim still inherit the policy number (and related data) from the previous claim that was copied?
+GOAL
+For manual testing only, we need to force the "auto further" result so that the auto further path can be tested without the real conditions (Cashless + phase 02 + IPD treatment type + same diagnosis within 90 days + AI result). We want the smallest possible, clearly marked, easily removable, local-only test switch. It must NEVER be committed or reach UAT/PROD.
 
-Follow the team convention when you reference code: for every finding give file + class + method + approximate line number. Do not include any personal data in your answer.
+CONTEXT (already verified earlier, re-check the line numbers)
+- /claim/checkAutofurther in ClaimRest (about L18733-18789): uses config cmic.auto.further.enable, isAutoFurther (Cashless + phase 02 + IPD treatment types 1/2/11/12/13/14), calls ClaimHelper.checkProcessAI (needs a saved claim, writes AILOG / CLAIMAI / CLAIMOPT / AI fields). autoFurtherClaimNo is built from the AI list (joined by commas, cut to 20 characters).
+- The page calls submitCheckAutofurther('close') and the response decides: show the Further popup (manual select, /claim/getFurtherClaim) or continue automatically; then /claim/confirmMedical is called (the Further branch around L1833-1838, doAutoFurther = "Y" around L1897-1906), then processClaim -> writeClaim -> saveClaim (relinkJourneySequence, status-10 hook, cancelClaim).
 
-WHAT TO CHECK (answer each one separately, with evidence from the code, not guesses)
-
-1. ENGINE FLOW
-   - Walk through AutoTransferEngine.createNextClaim (and the methods it calls: the copy of the previous claim in WorkflowRest, prepareCopiedClaim, copyCMiCClaim, writeClaim, etc.) in order. At each step say which policy-related values are read and where they come from.
-   - Does the engine read the next sequence row (POLICYNO, PARTYID, MEMBERID, CERTNO) at all? If yes, where and what is done with those values. If no, say so clearly.
-
-2. FIELD TABLE
-   For the new claim, for each of these fields say: value source (previous claim / next sequence row / policy or party snapshot / default), and whether the value is overwritten after the copy:
-   policyNo, certNo, memberId, partyId, policy owner party id, businessLine, ipdOpd, policy type or product, plan / package name (for example PAPACKAGENAME and the fromCopyFunc flag), policy dates, deductible/copay data (copyDeduct), benefit items, coverage / eligibility data, claim type, any other field that depends on the policy.
-
-3. MANUAL COPY COMPARISON
-   - In the manual Copy Claim / Copy Remain flow (user picks the policy in Data Entry, WorkflowRest around L585 and prepareCopiedClaim), where do the policy values of the new claim come from?
-   - List every policy-related difference between the manual copy and the engine copy.
-
-4. SCENARIOS (what happens today in each case, from the code)
-   a) next sequence has the SAME policy number as the previous claim
-   b) next sequence has a DIFFERENT policy number, same insured (for example the inpatient-benefit policy then the critical-illness policy, or the other way)
-   c) next sequence has a different party / member / cert than the previous claim
-   d) next sequence row has blank POLICYNO or PARTYID
-
-5. VALIDATION
-   - Is there any check that the policy of the new claim equals the policy of the next sequence row (before or after writeClaim)? What happens if they differ (error, stop, silent)?
-   - Are the sequence policy columns (POLICYNO, PARTYID, MEMBERID, CERTNO) filled when the journey is created? Where (class, method) and from what source? Is any of them used later by any code other than the engine?
-
-6. IMPACT
-   - If the new claim keeps the policy of the previous claim while the sequence row points to another policy, what would the assessor see in Data Entry, and which later steps would be wrong (eligibility, settlement, journey link)? Say what is inferred.
+WHAT TO REPORT (show code first, no edits)
+1. HOW THE UI USES THE RESPONSE
+   - Exactly which response fields of /claim/checkAutofurther does the page read (for example autoFurtherInd, autoFurtherClaimNo, anything else) and what does it do with each value (HTML/JS file and line)? What does the page send to confirmMedical afterwards for auto further (which request fields, which claim number, occurrence)?
+2. SMALLEST PLACE TO FORCE THE RESULT
+   - Propose the minimal change in ClaimRest.checkAutofurther (or another single place if better) that returns auto further = Y and a given target claim number, bypassing the real conditions and the AI call. Show the exact code (before -> after) with approximate line numbers.
+   - It must apply ONLY when the claim being confirmed matches a configured test claim number (so other claims are not affected). The target claim number should be easy to change in one place.
+   - Say what the real path would still do that the forced path skips (for example AILOG / CLAIMAI / CLAIMOPT writes, AI fields on the claim) and whether any later step depends on them (for example confirmMedical, saveClaim, audit trail "auto further by AI").
+3. TWO OPTIONS (show both as code, recommend one)
+   - Option 1: hard-coded constants inside the method, wrapped in a block marked with a unique grep token (for example "LOCAL-TEST-AUTO-FURTHER") and comments saying it must not be committed.
+   - Option 2: read from a property that is empty/false by default (no behaviour change when absent), still marked with the same token. Say which property file or mechanism the project already uses for such local settings and whether that file is local-only.
+   - For each option: risk of being committed by mistake, how to remove it completely, and how the developer can check before committing (the developer runs git by hand; you do not).
+4. SIDE EFFECTS AND SAFETY
+   - Does forcing the result change anything for other requests, other users or other claims? Does anything get written to the database by the forced path that would not be written by the real path, or the other way round?
+   - Is the forced result enough to trigger the relink in saveClaim (isAutoFurther = cmicFlags != null && "Y".equals(doAutoFurther))? Confirm by reading the code.
+   - Does the forced path work for a claim on sequence 1 and for an engine-created claim on sequence 2 or higher?
+5. HOW TO TEST WITH IT
+   - Short manual steps: which claim to open, what to set for the test claim number and the target claim, what to click, what the response and the log should show, and SQL placeholders to check CLAIM, CLAIMJOURNEY and CLAIMJOURNEYSEQUENCE before and after. State the preconditions the target claim must meet (same insured, existing claim number, occurrence rule).
 
 OUTPUT STRUCTURE
-A) Findings table: Topic | File | Class.method (approx line) | What it does | Evidence
-B) The field table from question 2 and the scenario table from question 4
-C) Unverified or inferred points (state your confidence level)
-D) Short manual UAT checks with SQL placeholders (before/after on CLAIM and CLAIMJOURNEYSEQUENCE for the next sequence claim: compare the policy, party, member and cert values of the new claim with the sequence row) and the expected result
+A) Table: File | Class.method (approx line) | Proposed change (before -> after) | Why
+B) The two options as code snippets (not applied)
+C) What the forced path skips versus the real path, and any unverified points (state confidence)
+D) Manual test steps and SQL placeholders, and how to remove the test code
 
-No code changes. No git. No unit tests.
+Remember: show the code only, change nothing, and wait for review.
