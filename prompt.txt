@@ -1,30 +1,23 @@
 TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do not compile or run the app.
 
 GOAL
-Trace what ClaimHelper.processClaim does for two cases, starting from the UI click, and compare them.
+Give a short, accurate status of the IHS-7361 work as it exists in the workspace right now, based on the files you changed in this chat and on re-reading the current code (do not rely on memory of earlier replies).
 
-CASE A - manual Copy Claim / Copy All / Copy Remain on the UI
-The case is created by WorkflowRest.saveCaseValidation (no CLAIM row, so no claimNo and no claimId yet). The assessor opens Data Entry, then presses Confirm & Close, then the claim number is created.
+LIST (one row each: File | Class.method | approx line | What it does now | In workspace? yes/no/unsure)
+1. AutoTransferEngine: createNextClaim (copy + link to sequence N+1), finishCaseAfterCommit, the @Lazy on workflowRest, the Cash/channel 05 gate.
+2. WorkflowRest: prepareCopiedClaim and the shared copy method used by both the manual copy and the engine.
+3. ClaimServiceImpl.saveClaim: isJourneyRelinked and the hook call with null canonical.
+4. ClaimServiceImpl.updateStatus: is the journey hook call present? Show the exact call, its position relative to the engine call, and the status values it is called with.
+5. Any other file changed for IHS-7361 (config, @Bean in CMiCRootConfig, helpers).
+6. Any auto-settle guard for engine-created claims (expected: NOT present yet; confirm).
 
-CASE B - claim created by the auto transfer engine
-AutoTransferEngine.createNextClaim already did writeClaim("C"), so the CLAIM row exists with claimNo, occurrence, claimId, claim status 10, and is linked to sequence N+1. The assessor opens it in Data Entry (ClaimController.openDataEntry / retriveCMiCClaim) and presses Confirm & Close.
+ALSO LIST
+- Every TODO / "temporary" / "until the BA confirms" comment related to IHS-7361 (file + line + text), for example the sequence status written in createNextClaim.
+- Local-only edits that must never be committed (DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java, agent-report/) that you know about.
+- Anything you changed that was NOT compiled or NOT verified.
 
-Known facts from an earlier report (re-verify, do not just repeat): ClaimRest.confirmDataEntry (~L1531) calls writeClaim("U") only if claimId != null (~L1576), then updateWork and routeOn("DONE"); ClaimRest.confirmMedical (~L1757) uses iUpdateFlag "U" unless claimId is null (then "C", ~L1841-1843), has the guard checkAlreadyExistClaimByCaseId (~L1850-1855), and calls processClaim(..., flag) at ~L1910.
-
-QUESTIONS (answer with file + class + method + approx line; tag every statement [confirmed] or [inferred])
-Q1. For each case, list the exact call chain from the UI button (JS function, URL) to ClaimRest methods, to processClaim. Say which step (Data Entry confirm vs Confirm Medical) creates or updates the CLAIM row, and which iUpdateFlag ("C" or "U") reaches processClaim and writeClaim in each case.
-Q2. Inside ClaimHelper.processClaim and the methods it calls (checkCallOCRAndProcessCallbackMethod, IPP, GenAI, checkCallFWAAndProcessCallbackMethod, assessClaimAndCalculate, auto-further check, STP, Data Entry bypass, auto-settle, NDID, Smart Claim / iClaim specific branches): for each branch, give the condition, and say whether CASE A and CASE B take it or skip it. Show it as a table: Branch | Condition (fields/flags it reads) | Case A | Case B | Line.
-Q3. Which fields on the claim or canonical decide these branches and could differ between A and B (for example dataEntryByPass, STP indicator, AI/OCR/GenAI fields, submissionType, channel/source, phase, ibCsConnection, claimJourney, fromCaseId, isFromCopyFunc, doAutoFurther, claim status, process status)? For case B, what values does the engine-created claim carry after prepareCopiedClaim + createNextClaim?
-Q4. Can either case reach auto-settle (status 65/70/93/91 written without an assessor) after Confirm & Close? Business rule: an auto-created claim must NOT be auto-settled and must NOT bypass Data Entry/Eligibility; the assessor reviews every time. Show the exact condition that would stop auto-settle in each case, or say clearly if nothing stops it.
-Q5. Which claim status and process status values are written, in what order, in each case (10, 25, others), and which journey hook calls (ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog) happen with which status and which canonical (null or with claimJourney)?
-Q6. What does saveClaim do differently when isNewClaimFlag is true (case A, first creation) versus false (case B update)? Include the Further relink and the isJourneyRelinked logic.
-
-OUTPUT FORMAT
-A) Table: Step | Case A | Case B | Difference | File.Class.method ~line
-B) Code read
-C) Unverified or uncertain points (state clearly what you could not trace)
-D) Manual UAT: read-only SQL (placeholders for claim numbers, journey id) and log lines to look for in each case; expected result.
-
-RULES
-- No customer personal data in the report. Use only claim number, occurrence, journey id, sequence number and statuses.
-- Do not commit. Do not touch local-only files (DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java local edits, agent-report/).
+OUTPUT (short)
+A) The table above
+B) TODO / temporary comments
+C) Unverified or uncertain points
+No customer personal data. Mark each statement [confirmed] (read in current code) or [inferred].
