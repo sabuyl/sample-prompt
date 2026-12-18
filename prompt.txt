@@ -1,34 +1,43 @@
-TASK: PROPOSAL ONLY. Do NOT modify, create or delete any file. Do NOT run any git command (not even read-only). Do not commit. Show the proposed code as snippets (before -> after) in your answer only, then STOP and wait for the developer's review. No unit tests.
+TASK: REPORT-ONLY investigation. Do NOT change any code. Do NOT run any git command (not even read-only). Do not commit. No unit tests.
 
-GOAL
-For manual testing only, we need to force the "auto further" result so that the auto further path can be tested without the real conditions (Cashless + phase 02 + IPD treatment type + same diagnosis within 90 days + AI result). We want the smallest possible, clearly marked, easily removable, local-only test switch. It must NEVER be committed or reach UAT/PROD.
+Follow the team convention when you reference code: for every finding give file + class + method + approximate line number. Do not repeat any personal data in your answer (policy numbers, member ids, national ids and similar must not be quoted).
 
-CONTEXT (already verified earlier, re-check the line numbers)
-- /claim/checkAutofurther in ClaimRest (about L18733-18789): uses config cmic.auto.further.enable, isAutoFurther (Cashless + phase 02 + IPD treatment types 1/2/11/12/13/14), calls ClaimHelper.checkProcessAI (needs a saved claim, writes AILOG / CLAIMAI / CLAIMOPT / AI fields). autoFurtherClaimNo is built from the AI list (joined by commas, cut to 20 characters).
-- The page calls submitCheckAutofurther('close') and the response decides: show the Further popup (manual select, /claim/getFurtherClaim) or continue automatically; then /claim/confirmMedical is called (the Further branch around L1833-1838, doAutoFurther = "Y" around L1897-1906), then processClaim -> writeClaim -> saveClaim (relinkJourneySequence, status-10 hook, cancelClaim).
+The developer will paste the application log of the test run right after this prompt. Use it as evidence (quote only the lines you need, they must contain claimNo + occurrence), together with the code.
 
-WHAT TO REPORT (show code first, no edits)
-1. HOW THE UI USES THE RESPONSE
-   - Exactly which response fields of /claim/checkAutofurther does the page read (for example autoFurtherInd, autoFurtherClaimNo, anything else) and what does it do with each value (HTML/JS file and line)? What does the page send to confirmMedical afterwards for auto further (which request fields, which claim number, occurrence)?
-2. SMALLEST PLACE TO FORCE THE RESULT
-   - Propose the minimal change in ClaimRest.checkAutofurther (or another single place if better) that returns auto further = Y and a given target claim number, bypassing the real conditions and the AI call. Show the exact code (before -> after) with approximate line numbers.
-   - It must apply ONLY when the claim being confirmed matches a configured test claim number (so other claims are not affected). The target claim number should be easy to change in one place.
-   - Say what the real path would still do that the forced path skips (for example AILOG / CLAIMAI / CLAIMOPT writes, AI fields on the claim) and whether any later step depends on them (for example confirmMedical, saveClaim, audit trail "auto further by AI").
-3. TWO OPTIONS (show both as code, recommend one)
-   - Option 1: hard-coded constants inside the method, wrapped in a block marked with a unique grep token (for example "LOCAL-TEST-AUTO-FURTHER") and comments saying it must not be committed.
-   - Option 2: read from a property that is empty/false by default (no behaviour change when absent), still marked with the same token. Say which property file or mechanism the project already uses for such local settings and whether that file is local-only.
-   - For each option: risk of being committed by mistake, how to remove it completely, and how the developer can check before committing (the developer runs git by hand; you do not).
-4. SIDE EFFECTS AND SAFETY
-   - Does forcing the result change anything for other requests, other users or other claims? Does anything get written to the database by the forced path that would not be written by the real path, or the other way round?
-   - Is the forced result enough to trigger the relink in saveClaim (isAutoFurther = cmicFlags != null && "Y".equals(doAutoFurther))? Confirm by reading the code.
-   - Does the forced path work for a claim on sequence 1 and for an engine-created claim on sequence 2 or higher?
-5. HOW TO TEST WITH IT
-   - Short manual steps: which claim to open, what to set for the test claim number and the target claim, what to click, what the response and the log should show, and SQL placeholders to check CLAIM, CLAIMJOURNEY and CLAIMJOURNEYSEQUENCE before and after. State the preconditions the target claim must meet (same insured, existing claim number, occurrence rule).
+OBSERVED DATA (UAT, test of auto transfer after a DECLINED claim, journey JRN0000069, Cashless, 3 sequences, auto transfer flag Y)
+- Claim C500111939/1 (sequence 1) has claim status 93 (Declined).
+- Claim C500111947/1 (sequence 2) was created by the auto transfer engine (Copy All), claim status 10 (Claims received), waiting in Data Entry.
+- CLAIMJOURNEYSEQUENCE:
+  - sequence 1: CLAIMNO C500111939 / 1, SEQUENCESTATUS = UNDER_ASSESSMENT, TRANSFERTRIGGERDT 10:47:00.282, SEQUENCESTARTDT 10:47:00.282, STATUSUPDATEDDT 11:12:17.974
+  - sequence 2: CLAIMNO C500111947 / 1, SEQUENCESTATUS = UNDER_ASSESSMENT, TRANSFERTRIGGERDT 11:16:31.511, SEQUENCESTARTDT 11:16:39.541, STATUSUPDATEDDT 11:16:39.541
+  - sequence 3: no claim, PENDING
+- CLAIMJOURNEY: JOURNEYSTATUS ON_GOING, COMPLETEDSEQUENCE 0, CURRENTSEQUENCENO 1, last modified 10:51:53.
+- Expected by the developer: sequence 1 should not stay UNDER_ASSESSMENT after the claim is declined, and sequence 2 should reflect that its claim is only "Claims received".
+
+QUESTIONS (answer each one separately, with evidence from the log and the code, not guesses)
+
+1. WHY SEQUENCE 1 STAYS UNDER_ASSESSMENT AFTER STATUS 93
+   a) From the log of this run, which code path wrote claim status 93 for C500111939/1 (class, method, line)? Was it SettlementServiceImpl.updateClaimStatus, ClaimServiceImpl.updateStatus, or another path?
+   b) Was ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog called with status 93 for this claim in this run? Look for the hook log line "Auto Transfer Sequence Status changes to ..." and say whether it appears. If it does not appear, explain from the code why (path does not call the hook, hook returns early, lookup finds no sequence, an exception, etc.).
+   c) In the code that is currently in the workspace, does any path that writes 93 (or 91) call the hook? List every call site of the hook with the status it passes (for example the ones passing ERROR, ASSESSMENT_IN_PROGRESS, final statuses), and say clearly whether the decline / not applicable handling that the hook owner said he would add exists in this workspace or not.
+   d) Sequence 1 STATUSUPDATEDDT (11:12:17.974) is earlier than the engine trigger of sequence 2 (11:16:31.511). Which event updated sequence 1 at 11:12:17 (status 25 from assess/callback?), and does the log show what happened to the claim between 11:12 and 11:16?
+   e) Did the auto transfer engine run for this claim once or twice (for example after one write of 93 and again after another write)? Show the log lines.
+
+2. WHY SEQUENCE 2 IS UNDER_ASSESSMENT WHILE ITS CLAIM IS STATUS 10
+   a) Which code wrote SEQUENCESTATUS = UNDER_ASSESSMENT, SEQUENCESTARTDT and STATUSUPDATEDDT on sequence 2 at 11:16:39.541: the engine (AutoTransferEngine.createNextClaim link step) or the hook? Give the exact lines and what value the code sets and why (comment, constant).
+   b) For the new claim at status 10, was the hook called? With which canonical (null or not)? What did it do (no-op by design when the canonical is null)?
+   c) Compare with the hook rules: status 10 -> PENDING (when canonical passed), status 25 -> UNDER_ASSESSMENT. Say what will happen to sequence 2 later when the assessor opens the claim and the claim reaches status 25 (the status is then the same value again, so nothing visibly changes), and what happens if the claim is then declined or settled.
+   d) What does the time gap between TRANSFERTRIGGERDT (11:16:31) and STATUSUPDATEDDT (11:16:39) consist of in the log (createWork, writeClaim, Case360 call, link)?
+
+3. CONSEQUENCES (analysis only, do not change code)
+   a) If sequence 1 stays UNDER_ASSESSMENT after a decline: effect on the journey completion rule (journey COMPLETED only when all sequences are final), on the journey status, on the UI, on the Smart Claim notification mapping, and on the engine (does the engine read the previous sequence status anywhere?).
+   b) For the status written on sequence N+1 at link time, list the effect of choosing UNDER_ASSESSMENT versus PENDING versus another existing status: engine duplicate protection (next sequence must be PENDING to proceed, lock on TRANSFERTRIGGERDT), hook behaviour at status 25, journey status, queue / UI display, notification mapping, and any code that filters on sequence status. Say which choice is safer against running the engine twice for the same claim (for example status 65 then 70, or 93 written twice).
+   c) Is the current behaviour consistent with what the FSD / notes in the code comments say (search the code comments and any local handoff notes in the workspace only; do not invent)?
 
 OUTPUT STRUCTURE
-A) Table: File | Class.method (approx line) | Proposed change (before -> after) | Why
-B) The two options as code snippets (not applied)
-C) What the forced path skips versus the real path, and any unverified points (state confidence)
-D) Manual test steps and SQL placeholders, and how to remove the test code
+A) Findings table: Question | File | Class.method (approx line) | What it does | Evidence (log line or code)
+B) Timeline of this run built from the log and the database values above (time, event, class.method)
+C) Consequence tables for 3a and 3b
+D) Unverified or inferred points (state your confidence level) and short manual UAT checks: SQL placeholders (journey id and claim numbers as placeholders) to run before and after a decline, expected values for sequence 1, sequence 2 and the journey if the decline update exists, and what to look for in the log.
 
-Remember: show the code only, change nothing, and wait for review.
+No code changes. No git. No unit tests.
