@@ -1,9 +1,28 @@
-Hi [BA], 2 quick questions about the claim that the system creates automatically for the next sequence:
+TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do not compile or run the app.
 
-1) The new claim waits in Data Entry (claim status "Claims received"). What should the sequence status be at that time: PENDING or UNDER_ASSESSMENT? (Today we set UNDER_ASSESSMENT.)
+GOAL
+Find out which CLAIMSTATUS value a NEW claim row has at the moment it is waiting in the Data Entry step, for three creation paths, and show the exact code that writes it.
 
-2) When a claim in a journey is cancelled or reversed (97 or 95), should the sequence status change to CANCELLED or REVERSED? (Today it does not change.)
+PATHS TO CHECK
+1. Normal submission (Smart Claim and iClaim), e.g. /submitClaim in HCInternetRest / ClaimsSubmissionHelper.submitClaims / onClaimSubmissionCallback, down to ClaimServiceImpl.saveClaim.
+2. Manual copy (Copy Claim / Copy All, Copy Remain, Copy Deduct) in WorkflowRest: prepareCopiedClaim, copyCMiCClaim, saveCaseValidation, then ClaimRest/ClaimServiceImpl.writeClaim("C") and saveClaim.
+3. Auto transfer engine: AutoTransferEngine.createNextClaim -> writeClaim("C") -> saveClaim.
 
-3) The new claim waits in Data Entry with claim status 10 ("Claims received") until the assessor confirms it. Please confirm this is expected.
+QUESTIONS (answer each with file + class + method + approx line)
+Q1. For each path: what is the CLAIMSTATUS of the new CLAIM row right after it is created and while the case sits in Data Entry? Show the exact line that writes it (saveClaim insert, ~L5096 in ClaimServiceImpl, and any other writer).
+Q2. Does prepareCopiedClaim / copyCMiCClaim / the engine set, copy or reset claimStatus (or any status field) on the ClaimCanonical? If the old claim status is copied into the canonical, is it overwritten by saveClaim when the claim is inserted? Show the code.
+Q3. Is there any path (including processClaim, updateWork, routeOn, createWork, Case360 index fields, AI callbacks) that writes a status other than 10 to the new claim BEFORE the assessor opens Data Entry? Also list which status value the Case360 index / work item carries for this step if it is a claim status.
+Q4. Which exact steps change the status from 10 to 25 (e.g. confirmDataEntry, confirmMedical)? Confirm with the line where 25 is written.
+Q5. For path 1, does the journey hook (ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog) get called with status 10, and is the claimCanonical passed non-null (with claimJourney) or null? For paths 2 and 3, is it called, and with what canonical?
 
-Thank you!
+OUTPUT FORMAT
+A) Table: Path | Status at Data Entry | Writer (File | Class.method | approx line) | Confidence (high/medium/low)
+B) Code reused / read (short list)
+C) Unverified or uncertain points (say clearly what you could not confirm)
+D) Manual check for the developer: one read-only SQL that returns CLAIMNO, OCCURRENCE, CLAIMSTATUS for a claim created by each path (use placeholders for claim numbers) and the expected value.
+
+RULES
+- Use the team conventions when naming things; there is no new code in this task.
+- Do not include any customer personal data (national ID, member ID, certificate number, policy number, names). Use only claim number, occurrence, journey id, sequence number, statuses.
+- Mark every statement as "confirmed by code" or "inferred". Do not guess.
+- Do not commit, do not touch local-only files (DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java local edits, agent-report/).
