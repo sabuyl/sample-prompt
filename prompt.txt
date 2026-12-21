@@ -1,18 +1,64 @@
-TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do NOT compile or run the app.
+TASK: Two parts in this order. Part A is REPORT ONLY. Part B is IMPLEMENT. Do NOT commit. Do NOT run any git command. No unit tests for Part B (the developer tests manually).
 
-GOAL
-Show me the exact current code of the "claim received" branch (claim status 10) in ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog, so I can read it. Base this on re-reading the current file, not on memory.
+=====================================================================
+PART A - REPORT ONLY: audit trail messages vs current code (IHS-7361)
+=====================================================================
+Do NOT change any audit trail text or add any audit trail call for these four messages in this run. Only report.
 
-SHOW
-1. The code of that branch, copied as-is with line numbers (approx. L226-333), including: the condition that selects the branch (status "10", claim canonical with journey, autoTransferFlag Y vs not Y), and every place it writes journey status, sequence status, claimNo, occurrence, dates, counters and audit trail.
-2. For each write, one line: field | value written | condition | [confirmed].
-3. The values written for the two cases: autoTransferFlag = Y and autoTransferFlag != Y.
-4. Which statement sets journey status to ERROR, and which later code moves it to ON_GOING (status 25): file, method, ~line.
-5. Any comment in this branch that explains why ERROR is used.
+The journey owner defined four workflow audit trail entries. Compare each with the current code (search the exact words, e.g. "First Sequence Claim", "auto create", "end of journey", "not auto create", "continue auto create", addAutditTrailCustomMessage, addAuditTrails):
 
-OUTPUT (short)
-A) Code excerpt with line numbers
-B) Table from item 2 and the two cases from item 3
-C) Where ERROR becomes ON_GOING
-D) Uncertain points
+1. Message: "Claim in condition of auto create - First Sequence Claim, JourneyId:[id]". When: sequence = 1 and the first time the claim status updates to CLAIM_RECEIVED.
+2. Message: "Claim auto create sequence [N] [BusinessCode] with remaining reimbursement amt, JourneyId:[id]". When: the next claim is auto created and the sequence is not 1, status update to CLAIM_RECEIVED. Note from the owner: written as a workflow trail on the existing (previous) claim, pointing to the next sequence.
+3. Message: "Claim not auto create next sequence [N], end of journey, JourneyId:[id]". When: not auto created and the sequence is not 1 (after Confirm & Close, when the claim is not in condition to auto create the next claim).
+4. Message: "Claim continue auto create by [BusinessCode] + [ClaimNo/Occurrence], JourneyId:[id]". When: auto created. The owner's table says the trail goes to the previous sequence's caseId, while its note says "on new claim point to back seq". These two statements may conflict. Do not resolve it; report what the code does today and list the conflict under uncertain points.
+
+For each of the four, report: exists in code (yes/no/partly); file, class.method, ~line; the exact text; the caseId it is written against (current claim, previous claim, new claim); the condition under which it is written (status, autoTransferFlag, engine decision PROCEED/DROP/STOP, sequence number); what is missing compared with the definition above. Also report which engine outcomes (PROCEED Copy Claim, PROCEED Copy Remain, DROP, STOP, createNextClaim failure) write any workflow audit trail today. Do not propose code yet.
+
+=====================================================================
+PART B - IMPLEMENT: Task 5, send the IB-CS journey info to Smart Claim
+=====================================================================
+Send the journey info to Smart Claim when a journey sequence status changes.
+
+DECISIONS ALREADY MADE (do not re-open)
+1. Option 1: reuse the existing sender ClaimHelper.threadSmartClaimUpdate -> smartClaimUpdate and the DTO ClaimUpdateToSmartClaim. Add ONE optional nested object "ibCsConnection" to the DTO. No new class unless a nested DTO is unavoidable (then keep it minimal, nested types in the same package as the DTO).
+2. ibCsConnection fields (names exactly as in the attached API spec): journeyId, journeyStatus, autoTransfer, sequence, sequenceDetail[]. Each sequenceDetail item: sequenceNo, businessCode, policyNumber (source: ClaimJourneySequence.policyNo), claimNo, occurrence, sequenceStatus. "sequence" = the sequence number that the claim being updated belongs to. sequenceDetail lists ALL sequences of the journey, ordered by sequenceNo.
+3. Types: follow the spec (strings) for the new fields. Keep the existing DTO fields as they are.
+4. Values are sent exactly as stored in the DB (the stored getValue() strings, for example "ON_GOING"). No mapping, no translation, no filtering of statuses.
+5. Data is read from the DB by claimNo + occurrence (not from in-memory objects), inside the after-commit callback, in its own transaction (REQUIRES_NEW pattern as in AutoTransferEngine).
+6. Send ONLY when journey.autoTransferFlag = "Y" (auto transfer is active).
+7. Send ONLY for claims where CMiCUtil.isSmartClaimChannel(claim.getChannel()) is true, evaluated on the committed claim. Do not reuse the Cashless condition of the old callers.
+8. Do NOT send when the claim status passed to checkAndUpdateStatusAndAuditTrailLog is "10" (claim received). Also do not send when the method returns early without writing.
+9. The existing gate isUpdateStatusServiceBusEnabled() stays as the first statement and still applies to the journey update.
+10. For a journey-only update, the audit text of the send itself must be "send journey <journeyId> update to smart claim" (no policy number, no customer data). The existing audit text for normal claim status updates must not change. This is separate from the four messages in Part A.
+11. Send after commit, one send per transaction and per claim, reusing the engine's pattern (TransactionSynchronizationManager.registerSynchronization afterCommit, per-claim marker resource, isSynchronizationActive fallback to run immediately when there is no active synchronization). Reuse that code if it can be shared with minimal change; otherwise follow the same pattern.
+
+THREE CALL POINTS
+A) ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog (~L333-335): after updateClaimJourney and updateClaimJourneySequence, register the send, only when claimStatus != "10", the method did not return early, and journey.autoTransferFlag = "Y". Pass only claimNo and occurrence (and userInfoForm) to the after-commit callback.
+B) AutoTransferEngine.createNextClaim (~L320-323, after the sequence N+1 write, which does not go through the hook): register one send for the newly created claim. The caseId of the new claim is available there.
+C) AutoTransferEngine DROP branch (~L227-230, after dropPendingSequencesAfter and updateClaimJourney): register one send for the previous claim (the dropped sequences are not loaded; the callback reloads all sequences from the DB).
+finishCaseAfterCommit: no change.
+
+CONTEXT FOR THE SENDER
+- The request must still carry its normal fields (serviceSetting, claimId, caseId, claimNo, occurrence, claimStatus, etc.), because Smart Claim requires them. For a journey-only update, build them from the reloaded claim and keep claimStatus as the claim's current stored status.
+- Add an overload or a parameter to threadSmartClaimUpdate so callers can pass the journey object (or a flag + journeyId) and select the audit text. Prefer the smallest change.
+- smartClaimUpdate currently logs no claimNo/occurrence/journeyId and ignores the response. Add logging as per the rules below. Do not store the response.
+
+RULES (mandatory, Part B)
+- Follow the team's code convention. Look at similar classes first. Register helpers as @Bean in CMiCRootConfig and inject with @Autowired only if a new bean is unavoidable (prefer none).
+- As little new code as possible: reuse existing methods; no new class/DTO/helper beyond what is listed; no refactor outside the scope; do not change the behaviour of existing code.
+- Logging: LOG.info with prefix "[Auto Transfer]" at every important condition and at EVERY early return (with the reason); LOG.error with the exception as the last argument (error(String, Throwable)). Every log line must include claimNo + occurrence (or caseId) and journeyId/sequenceNo when available. No personal data. No logging inside loops.
+- Do not mention any person's name or company name anywhere (code, comments, logs, file names, output).
+- Local-only files must never be touched or committed: DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java, agent-report/.
+- This change touches claim status, journey state and an outbound call to a partner API: add the note "needs security review by a person before merge" in the output.
+
+OUTPUT STRUCTURE (in this order)
+PART A
+A1) Table: # | Message | Exists? | File/Class.method/~line | Written against which caseId | Condition today | Missing vs definition
+A2) Which engine outcomes write a workflow audit trail today.
+A3) Uncertain points, including the conflict in item 4.
+PART B
+B1) Table: File | Class.method | New/Modified | What changed (before -> after) | Why (approximate line numbers).
+B2) Existing code reused.
+B3) Not compiled / not verified points (state clearly if you could not run a Maven build).
+B4) Manual UAT: SQL before/after (journey and sequence rows by claimNo + occurrence), the endpoint or UI action to trigger each of the three call points, the expected log lines, and the expected request sent to Smart Claim (fields only, no personal data). Cases: flag Y at status 25 (sent), status 10 (not sent), flag N (not sent), non-Smart-Claim channel (not sent), engine-created claim (sent once), DROP (sent once), service bus gate off (not sent).
 Mark each statement [confirmed] (read in current code) or [inferred]. No customer personal data.
