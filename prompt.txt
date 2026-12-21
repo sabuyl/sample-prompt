@@ -1,30 +1,18 @@
 TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do NOT compile or run the app.
 
-CONTEXT (decisions already made for Task 5 of IHS-7361)
-- When a journey sequence status changes, the app must send the journey info to Smart Claim, using the existing sender (ClaimHelper.threadSmartClaimUpdate -> smartClaimUpdate, DTO ClaimUpdateToSmartClaim) extended with one optional nested object "ibCsConnection" (journeyId, journeyStatus, autoTransfer, sequence, sequenceDetail[]), as in the API spec I attached.
-- Values are sent exactly as stored in the DB (no mapping). Data is read from the DB by claimNo + occurrence. The send must happen after the transaction commits. Only claims from the Smart Claim submission channel are sent.
-- The Smart Claim side decides whether it already has a claim row; that is not our concern.
+GOAL
+Show me the exact current code of the "claim received" branch (claim status 10) in ClaimJourneyServiceImpl.checkAndUpdateStatusAndAuditTrailLog, so I can read it. Base this on re-reading the current file, not on memory.
 
-PART 1 - Sequence 1 claim: does anything already send journey info to Smart Claim?
-Trace the flow that creates the journey and sequence 1 for a normal submission (checkAndSaveClaimJourney, the status-10 branch of checkAndUpdateStatusAndAuditTrailLog, saveClaim, submitClaim and its callbacks). For each step answer:
-a) Is there any call to Smart Claim (threadSmartClaimUpdate, smartClaimUpdate, createToSmartClaim, CreateToSmartClaim, CreateToSmartClaimStatus, or any other HTTP call to Smart Claim / service bus / queue)?
-b) If yes: file, class.method, ~line, which payload it sends, whether it includes any journey field (journeyId, journeyStatus, autoTransfer, sequence), and under which condition (status, channel, config flag).
-c) The response to the submission contains journeyId (per the spec sample). Where is it built, and is it sent to Smart Claim by us or only returned in the HTTP response?
-d) Is there any existing "create case" or "update case" call that carries ibCsConnection or sequenceDetail today? Answer yes/no with evidence.
-
-PART 2 - Channel gate
-a) Find how the code identifies the Smart Claim submission channel (channel code, constant, config, or a helper such as an isSmartClaim/ isIClaimChannel style method). Give file, method, ~line and the exact value(s).
-b) Show how the existing callers of threadSmartClaimUpdate restrict to Smart Claim / Cashless today (for example the private wrapper in ClaimRest), so the new code can reuse the same condition.
-
-PART 3 - Call points after commit
-For each place where a sequence status changes (claim status hook, ClaimServiceImpl.updateStatus, SettlementServiceImpl.updateClaimStatus, AutoTransferEngine.createNextClaim / finishCaseAfterCommit, engine DROP branch), state: which data is available there, whether the transaction is still open at that point, and the existing after-commit mechanism the team uses (for example the engine's after-commit registration). Recommend the minimal set of call points and how to run the send after commit. Do not propose new classes.
-
-PART 4 - Gate and audit text
-Confirm the behaviour of the CMIC_SERVICE_UPDATE_STATUS_SERVICEBUS gate and the audit trail text in threadSmartClaimUpdate, and the smallest change so a journey-only update uses a different audit text and still respects the gate.
+SHOW
+1. The code of that branch, copied as-is with line numbers (approx. L226-333), including: the condition that selects the branch (status "10", claim canonical with journey, autoTransferFlag Y vs not Y), and every place it writes journey status, sequence status, claimNo, occurrence, dates, counters and audit trail.
+2. For each write, one line: field | value written | condition | [confirmed].
+3. The values written for the two cases: autoTransferFlag = Y and autoTransferFlag != Y.
+4. Which statement sets journey status to ERROR, and which later code moves it to ON_GOING (status 25): file, method, ~line.
+5. Any comment in this branch that explains why ERROR is used.
 
 OUTPUT (short)
-A) Table: Step | File | Class.method | ~line | Calls Smart Claim? (yes/no) | Carries journey fields? (yes/no)
-B) Channel gate: exact condition to reuse
-C) Recommended call points and the after-commit approach
-D) Uncertain or not verified points
-Mark each statement [confirmed] (read in current code) or [inferred]. No customer personal data in the output.
+A) Code excerpt with line numbers
+B) Table from item 2 and the two cases from item 3
+C) Where ERROR becomes ON_GOING
+D) Uncertain points
+Mark each statement [confirmed] (read in current code) or [inferred]. No customer personal data.
