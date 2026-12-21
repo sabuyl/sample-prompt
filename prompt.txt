@@ -1,31 +1,28 @@
-TASK: REFACTOR ONLY (move code, no behaviour change). Do NOT commit. Do NOT run any git command. No unit tests.
+TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do not compile or run the app.
 
 GOAL
-In the Task 5 change, the journey block was added as two nested static classes inside model/ClaimUpdateToSmartClaim.java (IbCsConnection and SequenceDetail), and passed through the sender as a parameter. Move each nested class to its own top-level class in the same package, and update every place that passes or uses them.
+Explain the method sendJourneyToSmartClaimAfterCommit(String claimNo, Integer occurrence, UserInfoForm userInfoForm) that you added for Task 5 (IHS-7361), so the developer can understand and review it. Re-read the current code of the method and of every method it calls (sendJourneyToSmartClaim, and any helper it uses). Do not rely on memory of earlier replies. Use simple language.
 
-1. New files (same package as ClaimUpdateToSmartClaim, com.aia.cmic.model):
-   - IbCsConnectionToSmartClaim.java (fields: journeyId, journeyStatus, autoTransfer, sequence, sequenceDetail; same types, getters and setters as today).
-   - SequenceDetailToSmartClaim.java (fields: sequenceNo, businessCode, policyNumber, claimNo, occurrence, sequenceStatus; same types, getters and setters as today).
-   Do NOT use the name IbCsConnection for the new class: model/journey/IbCsConnection already exists (inbound DTO, different shape). Do not touch that class.
-2. In ClaimUpdateToSmartClaim: the field name stays "ibCsConnection" (the JSON name must not change); only its type becomes IbCsConnectionToSmartClaim. Remove the nested classes.
-3. Keep the parameter approach as it is, only change the type. The chain is: ClaimHelper.threadSmartClaimUpdate overload -> the inner Runnable smartClaimUpdate -> ClaimHelper.smartClaimUpdate(userInfo, claim, ibCsConnection). The 2-argument methods still delegate with null, so existing callers keep the same behaviour. Update every signature, field, constructor and call in this chain, and every place that builds the object (ClaimJourneyServiceImpl, AutoTransferEngine, or wherever Task 5 builds it). Fix imports.
-4. Follow the style of sibling DTOs in the package (annotations, serialVersionUID, toString, Jackson annotations if the siblings use them). Check CreateToSmartClaim first.
-5. No other change: no logic change, no rename of fields, no type change.
+EXPLAIN
+1. Purpose in two sentences: what problem it solves and who calls it (list every caller: file, class.method, ~line).
+2. Line-by-line walk-through in execution order, as a numbered list. For each block say what it does and why it is needed:
+   - the blank claimNo / null occurrence check;
+   - the case where no transaction synchronization is active (when does this happen, and who runs the send then);
+   - markerKey: what it is, what SMART_CLAIM_MARKER_PREFIX is, why claimNo + "/" + occurrence, what it prevents (duplicate sends), and its scope (one transaction, one thread);
+   - bindResource, registerSynchronization, and the two callbacks afterCommit and afterCompletion;
+   - why afterCommit releases the marker (unbind) BEFORE calling sendJourneyToSmartClaim (see the code comment), and what could go wrong if the order were reversed;
+   - why afterCompletion also unbinds (rollback case);
+   - the try/catch and what the catch logs.
+3. Timeline example: a transaction that calls this method twice for the same claim (for example the hook and then the engine). Show step by step what happens: first call, second call, commit, and what is sent. Then the same case with a rollback.
+4. Where the data is read: which transaction or thread reads the journey/sequences from the DB, and whether sendJourneyToSmartClaim runs inside a new transaction (REQUIRES_NEW) or not. Give file/method/~line. State what happens if that read fails or returns no journey.
+5. Which conditions decide NOT to send (flag, channel, claim status, service bus gate): where each is checked (inside this method, in sendJourneyToSmartClaim, or in the sender), with ~line.
+6. Failure behaviour: if the send throws or Smart Claim returns an error, what happens to the business transaction (already committed), what is logged, and is there any retry.
+7. Risks and questions: anything in this method that looks wrong, fragile or unclear (for example: a call made when a synchronization is active but the transaction is read-only, the engine registering again from its own transaction, the afterCommit callback running on the committing thread, logging that lacks claimNo/occurrence/journeyId). Mark each as a real issue or only a question.
 
-ALSO REPORT (no code change)
-- List the full signature chain after the change (method, parameters, file, ~line), and confirm that every old caller of threadSmartClaimUpdate / smartClaimUpdate still calls the unchanged 2-argument version and sends exactly the same request as before (ibCsConnection absent or null).
-- Confirm how a null ibCsConnection is serialized (omitted or "ibCsConnection": null) and whether that differs from the current behaviour for old callers. If the serialized output of old requests would change, say so clearly.
-
-RULES (mandatory)
-- Follow the team's code convention. As little change as possible; no refactor outside this scope.
-- Do not remove existing logs; no new logs needed (no logic moved).
-- Do not mention any person's name or company name anywhere.
-- Local-only files must never be touched or committed: DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java, agent-report/.
-
-OUTPUT STRUCTURE
-A) Table: File | Class.method | New/Modified | What changed (before -> after) | Why.
-B) Existing code reused (sibling DTO used as style reference).
-C) Not compiled / not verified points (state clearly if you could not run a Maven build; list any remaining reference to the old nested class names after a search).
-D) Manual check: how to confirm the JSON still has "ibCsConnection" with the same field names, and that old requests are unchanged (log or print the serialized request in a local run; no personal data).
-E) The signature chain and the null-serialization answer from the REPORT section.
-Mark each statement [confirmed] (read in current code) or [inferred].
+OUTPUT (short, plain language)
+A) Purpose and callers (table: Caller | File | ~line)
+B) Numbered walk-through (item 2)
+C) Timeline example (commit case and rollback case)
+D) Where data is read, conditions to skip, failure behaviour (items 4-6)
+E) Risks and questions (item 7)
+Mark each statement [confirmed] (read in current code) or [inferred]. No customer personal data. Do not mention any person's name or company name.
