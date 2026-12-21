@@ -1,23 +1,21 @@
-TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do not compile or run the app.
+TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do NOT compile or run the app.
 
 GOAL
-Give a short, accurate status of the IHS-7361 work as it exists in the workspace right now, based on the files you changed in this chat and on re-reading the current code (do not rely on memory of earlier replies).
+Assess whether the existing method threadSmartClaimUpdate in ClaimHelper.java can send the IB-CS journey update to SmartClaim when a sequence status changes. Use the attached API spec as the reference for field names and types. Base everything on the current code, not on memory.
 
-LIST (one row each: File | Class.method | approx line | What it does now | In workspace? yes/no/unsure)
-1. AutoTransferEngine: createNextClaim (copy + link to sequence N+1), finishCaseAfterCommit, the @Lazy on workflowRest, the Cash/channel 05 gate.
-2. WorkflowRest: prepareCopiedClaim and the shared copy method used by both the manual copy and the engine.
-3. ClaimServiceImpl.saveClaim: isJourneyRelinked and the hook call with null canonical.
-4. ClaimServiceImpl.updateStatus: is the journey hook call present? Show the exact call, its position relative to the engine call, and the status values it is called with.
-5. Any other file changed for IHS-7361 (config, @Bean in CMiCRootConfig, helpers).
-6. Any auto-settle guard for engine-created claims (expected: NOT present yet; confirm).
-
-ALSO LIST
-- Every TODO / "temporary" / "until the BA confirms" comment related to IHS-7361 (file + line + text), for example the sequence status written in createNextClaim.
-- Local-only edits that must never be committed (DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java, agent-report/) that you know about.
-- Anything you changed that was NOT compiled or NOT verified.
+LIST
+1. threadSmartClaimUpdate: file, signature, approximate lines, what it sends (request DTO class and its fields), and every caller (file, class.method, line).
+2. Request DTO: does it already contain the journey block (journeyId, journeyStatus, autoTransfer, sequence, sequenceDetail with sequenceNo, businessCode, policyNumber, claimNo, occurrence, sequenceStatus)? One row per spec field: exists yes/no, class and field name if it exists.
+3. Existing classes or methods that already build a sequence or journey payload, or a createCase/updateCase payload. List them for reuse. Do not propose new classes yet.
+4. Status values: list the values of the JourneySequenceStatus enum and any journey status enum used in code. For each one, state the exact value that would be sent, taken from the enum (name() or an existing converter). Do not hand-translate names.
+5. Call sites: in the status-change paths (claim status hook checkAndUpdateStatusAndAuditTrailLog, engine finishCaseAfterCommit, settlement updateClaimStatus), does any path call threadSmartClaimUpdate after a sequence status changes? If not, name the exact place where a call would fit, and what data is available there.
+6. Minimal change options: which existing method to reuse, which new fields are needed (type, where the value comes from). Prefer no new class.
+7. Logging: what logging threadSmartClaimUpdate does now. Note any missing claimNo/occurrence/journeyId/sequenceNo in its log lines.
 
 OUTPUT (short)
-A) The table above
-B) TODO / temporary comments
-C) Unverified or uncertain points
-No customer personal data. Mark each statement [confirmed] (read in current code) or [inferred].
+A) Table: File | Class.method | ~line | What it does | Reusable? (yes/no)
+B) Field gap table: spec field | exists in DTO? (yes/no) | source in code
+C) Call sites: where the sequence status change is, and whether threadSmartClaimUpdate is called there (yes/no)
+D) Options: 1-3 minimal options, with your recommendation
+E) Uncertain or not verified points
+Mark each statement [confirmed] (read in current code) or [inferred]. No customer personal data in the output.
