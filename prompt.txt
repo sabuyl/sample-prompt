@@ -1,28 +1,31 @@
 TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do not compile or run the app.
 
-GOAL
-Explain the method sendJourneyToSmartClaimAfterCommit(String claimNo, Integer occurrence, UserInfoForm userInfoForm) that you added for Task 5 (IHS-7361), so the developer can understand and review it. Re-read the current code of the method and of every method it calls (sendJourneyToSmartClaim, and any helper it uses). Do not rely on memory of earlier replies. Use simple language.
+CONTEXT
+- The auto claim transfer engine (IHS-7361) creates the next claim itself (AutoTransferEngine.createNextClaim: copy of the previous claim through WorkflowRest.prepareCopiedClaim / copyCMiCClaim, writeClaim "C", status 10, case stays in Data Entry, no routing, no OCR, no AI, no FWA, no NDID, no STP).
+- Business rule: a claim auto-created by the system MUST NOT go through the STP flow. If it would enter an STP case, the system must skip the STP handling and process it as a normal case (drop to the assessor for manual review). No auto-settle either.
+- Earlier reports found that the engine claim keeps the channel of the previous claim (05/06 are possible), and that ClaimHelper.isiClaimProcessSTP treats a claim as STP from channel, config and user (not from a claim STP flag).
+- Re-read the current code. Do not rely on memory of earlier replies.
 
-EXPLAIN
-1. Purpose in two sentences: what problem it solves and who calls it (list every caller: file, class.method, ~line).
-2. Line-by-line walk-through in execution order, as a numbered list. For each block say what it does and why it is needed:
-   - the blank claimNo / null occurrence check;
-   - the case where no transaction synchronization is active (when does this happen, and who runs the send then);
-   - markerKey: what it is, what SMART_CLAIM_MARKER_PREFIX is, why claimNo + "/" + occurrence, what it prevents (duplicate sends), and its scope (one transaction, one thread);
-   - bindResource, registerSynchronization, and the two callbacks afterCommit and afterCompletion;
-   - why afterCommit releases the marker (unbind) BEFORE calling sendJourneyToSmartClaim (see the code comment), and what could go wrong if the order were reversed;
-   - why afterCompletion also unbinds (rollback case);
-   - the try/catch and what the catch logs.
-3. Timeline example: a transaction that calls this method twice for the same claim (for example the hook and then the engine). Show step by step what happens: first call, second call, commit, and what is sent. Then the same case with a rollback.
-4. Where the data is read: which transaction or thread reads the journey/sequences from the DB, and whether sendJourneyToSmartClaim runs inside a new transaction (REQUIRES_NEW) or not. Give file/method/~line. State what happens if that read fails or returns no journey.
-5. Which conditions decide NOT to send (flag, channel, claim status, service bus gate): where each is checked (inside this method, in sendJourneyToSmartClaim, or in the sender), with ~line.
-6. Failure behaviour: if the send throws or Smart Claim returns an error, what happens to the business transaction (already committed), what is logged, and is there any retry.
-7. Risks and questions: anything in this method that looks wrong, fragile or unclear (for example: a call made when a synchronization is active but the transaction is read-only, the engine registering again from its own transaction, the afterCommit callback running on the committing thread, logging that lacks claimNo/occurrence/journeyId). Mark each as a real issue or only a question.
+QUESTION
+Can a claim created by the engine enter (a) the Data Entry bypass flow or (b) the STP matching flow, at any point: at creation, on the engine's after-commit update of the case, or later when the assessor does Confirm & Close / Confirm Medical? If yes, where, under which conditions, and what is the smallest guard.
 
-OUTPUT (short, plain language)
-A) Purpose and callers (table: Caller | File | ~line)
-B) Numbered walk-through (item 2)
-C) Timeline example (commit case and rollback case)
-D) Where data is read, conditions to skip, failure behaviour (items 4-6)
-E) Risks and questions (item 7)
+PART 1 - Find the flows (use many search terms and report the real names)
+Search for: bypass, byPass, dataEntryBypass, DataEntryBypass, bypassDataEntry, skip data entry, isiClaimProcessSTP, processIClaimSTPMatching, processIClaimSTPMatchedCallback, STP matching, STPMatching, NDID, matched callback, STP flag fields on Claim / CMiCClaim / CaseDataEntry, and the SystemConfig keys they read.
+For each flow report: entry point (file, class.method, ~line, REST endpoint or trigger), what starts it (submit, callback, user action, scheduled job), conditions (channel, config key, user, status, phase, submission type, flags), and what it does to the claim and the case (route, status, settle, auto-fill).
+
+PART 2 - Can an engine claim satisfy those conditions?
+For each flow and each moment (creation, engine after-commit updateWork, Confirm & Close by the assessor, any callback that can arrive later for that caseId), answer yes/no/unsure with evidence:
+- Which fields of the engine claim matter (channel, submission type, bypass and STP fields, decision, caseId, source fields) and what value they have after prepareCopiedClaim / copyCMiCClaim (reset or copied?).
+- Which user the engine runs as, and whether the flow checks the user (for example bclm998).
+- Whether any callback, job or poller could pick up the engine's caseId or claimNo.
+- Whether Confirm & Close by an assessor on an engine claim can reach these flows differently from a manual copy claim.
+
+PART 3 - Guard analysis
+For every "yes" or "unsure" in Part 2: name the single best place for a guard (file, method, ~line), the marker that identifies an engine-created claim (note: the agreed marker is that the claim is linked to a journey sequence with SEQUENCENO greater than 1, looked up in the DB by claimNo + occurrence), and what the guard should do (skip STP handling and continue as a normal case). Compare with the existing auto-settle guard decision (slice 2) and say if one shared guard point can cover both. Do not write code.
+
+OUTPUT (short)
+A) Table: Flow | Real name in code | Entry point (file, method, ~line) | Trigger | Key conditions
+B) Table: Flow | Moment | Can an engine claim enter? (yes/no/unsure) | Evidence | Field values involved
+C) Guard proposal: place, marker, behaviour; shared with the auto-settle guard? (yes/no)
+D) Uncertain or not verified points; questions for the business
 Mark each statement [confirmed] (read in current code) or [inferred]. No customer personal data. Do not mention any person's name or company name.
