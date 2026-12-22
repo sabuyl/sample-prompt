@@ -1,9 +1,14 @@
-There is no blocker. We will auto-create the next claim for IB -> CS as well as CS -> IB. My concern was only about the exception cases when the business line changes:
+Continue from the current changes in AutoTransferEngine.createNextClaim (pending or kept). Smallest change only, team code convention, no new class/method, no refactoring. No commit, no git commands. No unit tests.
 
-1. Treatment type "14" exists only for CS. For CS -> IB, if the previous claim has type 14, we plan not to auto-create it, so the user creates it manually. Is that OK, or should another type be used?
+First check and report: does each row returned by partyService.retrievePartyList carry its own memberId (member vs dependent)? If member and dependents share the same memberId, say so.
 
-2. For a CS policy, we identify the person by policyNo, certNo and memberId in the ibCsConnection payload. Are all three always mandatory? Example: with only policyNo + certNo, the search can return 2 persons (the member and a dependent). In that case we plan not to auto-create. If memberId can be empty, how should we identify the person (for example, by sending dependentNo)?
+1. Remove the national ID narrowing completely. It is not an agreed rule.
+2. When there is more than one row and the sequence has a memberId, keep only the rows whose memberId equals it. If the result is still not exactly one row with a valid party id: log and return before the lock.
+3. CS target with both certNo and memberId blank on the sequence row: log the reason and return before calling retrievePartyList.
+4. Clear certNo, dependentNo and dependentType before initClaimByPartyIdAndPolicyNo always, not only on a policy type change. Confirm that the values are filled again from the resolved row for a CS member and a CS dependent.
 
-3. You mentioned "complete with any status". Our current rule is: 65/70 with remaining amount -> create, 93 -> create, 91 -> stop. Should 91 also create the next claim?
+Keep everything else unchanged. Logs: prefix "[Auto Transfer]", with claimNo, occurrence, journeyId, sequenceNo, no personal data.
 
-We assume auto transfer = Y is also required. Please correct me if not.
+Compile and state whether the exit code covers these edits.
+
+Output: A) table File | Class.method (approx. line) | What changed (before -> after) | Why; B) not verified; C) manual UAT and expected log lines.
