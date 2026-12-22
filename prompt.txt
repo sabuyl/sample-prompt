@@ -1,20 +1,10 @@
-STEP 2 APPROVED. Make a TEMPORARY local test switch only. No commit, no git commands.
+Hi, I have a question about auto claim transfer (IHS-7361) when the next sequence is a different policy type.
 
-Decisions:
-1. Put the early branch in ClaimRest.checkAutofurther, inside the !isEmpty(req.getClaimNo()) block, after the first updateCMiCClaimData and BEFORE the cmic.auto.further.enable check.
-2. Add ONE constant TEST_AUTO_FURTHER_TARGET_CLAIM_NO = "<TARGET_CLAIM_NO>" (an existing test claim).
-3. The branch applies to ANY claim being checked, EXCEPT when req.getClaimNo() equals the target claim number (then keep the normal flow).
-4. In the branch, skip the AI call and return the existing ProcessAiOutput shape: popupWindown="N", autoUpdate="N", claimAi = a new ClaimAI (not saved) with autoFurtherClaimNo = target, autoFurtherInd="Y", furtherIndicator="Y". Return it the same way the method returns today.
-5. Logging claim numbers is accepted (this replaces the earlier "claim number must not be logged" line). Use LOG.info with prefix "[Auto Transfer TEST]", including current claimNo, occurrence, target claimNo, and journeyId only if already available (no extra query).
+Example: Sequence 1 = CS, settled with a remaining amount. Sequence 2 = IB (Pending).
+Currently the system does not create the claim for sequence 2 and leaves it for manual creation.
 
-Rules:
-- Follow the existing code convention. Smallest possible change, no new class, DTO or helper, no refactoring.
-- Mark the constant and the branch with: // TEMP TEST - REVERT BEFORE COMMIT
-- Do not change saveClaim, relinkJourneySequence, the updateStatus hook or any page JS.
-- No unit tests (manual UAT). Do not compile or run the app.
+1. Should the system auto-create the next claim when the policy type changes (CS -> IB, and IB -> CS)?
+2. If yes, should it copy the same data as the manual "Copy Remain" / "Copy All", using the policy of the next sequence? Is there any data that must not be carried over?
+3. If no, should sequence 2 stay Pending, or move to another status (for example Manual Support)?
 
-OUTPUT:
-A) Table: File | Class.method (approx. line) | New/Changed | What changed (before -> after) | Why
-B) Existing code reused
-C) Anything not compiled or not verified
-D) Manual test steps, SQL to read journey, sequence and claim status before and after (verify table and column names from the entities), and how to revert
+Thanks.
