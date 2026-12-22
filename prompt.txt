@@ -1,5 +1,22 @@
-Hi, I need your confirmation on auto claim transfer (IHS-7361). My understanding is that a journey has only one IB.
+TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command. Do not compile or run the app.
 
-1. When the next sequence changes policy type (e.g. CS -> IB), should the system auto-create the next claim? It currently skips it.
-2. Can IB be in the middle or first, e.g. [CS, IB, CS] or [IB, CS]? Can Smart Claim or iClaim send these orders? I have a UAT journey with CS -> IB -> CS.
-3. If yes, should IB -> CS also auto-create the next claim?
+Question: when AutoTransferEngine.createNextClaim creates the claim for the next sequence with a different policy, does it rebuild the policy and party related data from the new policy, or does it only replace policyNo and keep the other fields copied from the previous claim?
+
+Trace in the current code: prepareCopiedClaim / copyCMiCClaim, claimHelper.initClaimByPartyIdAndPolicyNo, every setter in createNextClaim after that, and ClaimService.writeClaim / saveClaim (which may overwrite fields again).
+
+1) Field table, one row per field or list: Field | Final value in the new CLAIM | Source (next sequence row / ODS by new policy / previous claim / default / null) | Where set (file, method, approx. line) | Correct for a different policy? (yes / no / not verified)
+Cover at least: policyNo, certNo, dependentNo, dependentType, partyId, clientId, memberId, insured name/birth date/gender, policyOwnerPartyId, policy holder, product and plan codes, claimPolicies, businessLine, treatmentType, ipdOpd, insure type, payee and bank, broker/agency/office codes, providerCode, submissionType, benefit and billing items, totalBilledAmt, ClaimOpt, Case360 index fields.
+
+2) What happens when the next sequence row has PARTYID, MEMBERID or CERTNO = NULL? Where does the value come from then?
+
+3) Compare with the manual Copy Claim / Copy Remain screen when the user changes the policy: which of these fields does the screen take from the new policy that the engine does not?
+
+4) Does the IB/CS skip hide any of these gaps? List what would be wrong for CS -> IB if the skip were removed.
+
+Do not guess. Mark anything not read in code as "not verified". Do not include real customer data.
+
+OUTPUT:
+A) The field table
+B) Gaps and risks, ordered by impact (payment and payee first)
+C) Smallest fix proposal reusing existing methods (no code)
+D) Not verified points
