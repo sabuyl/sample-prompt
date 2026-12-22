@@ -1,31 +1,24 @@
-TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command (not even read-only). Do not compile or run the app.
+TASK: Local TEMPORARY test switch to force the auto Further path for one test claim. Do NOT commit, do NOT run any git command, do NOT stage files. The change must be reverted after testing.
 
-CONTEXT
-- The auto claim transfer engine (IHS-7361) creates the next claim itself (AutoTransferEngine.createNextClaim: copy of the previous claim through WorkflowRest.prepareCopiedClaim / copyCMiCClaim, writeClaim "C", status 10, case stays in Data Entry, no routing, no OCR, no AI, no FWA, no NDID, no STP).
-- Business rule: a claim auto-created by the system MUST NOT go through the STP flow. If it would enter an STP case, the system must skip the STP handling and process it as a normal case (drop to the assessor for manual review). No auto-settle either.
-- Earlier reports found that the engine claim keeps the channel of the previous claim (05/06 are possible), and that ClaimHelper.isiClaimProcessSTP treats a claim as STP from channel, config and user (not from a claim STP flag).
-- Re-read the current code. Do not rely on memory of earlier replies.
+STEP 1 - INVESTIGATE, THEN REPORT (no edits yet)
+Find and report, with file, class, method and approximate line:
+a) ClaimRest checkAutofurther (endpoint /claim/checkAutofurther): where the AI call is made, what it returns, and what the caller does with the result (creates the Further claim, relinks the journey sequence, cancels the old claim).
+b) The exact return shape the caller needs to take the auto Further branch, so that the branch runs without calling AI.
+c) Any existing code path or property that already does a similar test skip. Reuse it if it exists.
+Stop after the report and wait for approval.
 
-QUESTION
-Can a claim created by the engine enter (a) the Data Entry bypass flow or (b) the STP matching flow, at any point: at creation, on the engine's after-commit update of the case, or later when the assessor does Confirm & Close / Confirm Medical? If yes, where, under which conditions, and what is the smallest guard.
+STEP 2 - AFTER APPROVAL: MINIMAL HARDCODE
+Only after I approve Step 1:
+- In ClaimRest.checkAutofurther, add ONE early branch: if the claim number equals the constant TEST_AUTO_FURTHER_CLAIM_NO = "<TEST_CLAIM_NO>", skip the AI call and return the same shape as a positive AI result, so the auto Further branch runs. Otherwise keep the existing code unchanged.
+- Mark the change with a comment: // TEMP TEST - REVERT BEFORE COMMIT
+- Log with LOG.info prefix "[Auto Transfer TEST]" when the early branch is taken, with claimNo and occurrence.
+- Do not change any other behaviour, do not touch saveClaim, relinkJourneySequence, the G1 change or the hook call in updateStatus.
+- Do not add a new class, DTO or helper. Do not add unit tests (No unit tests - manual UAT).
 
-PART 1 - Find the flows (use many search terms and report the real names)
-Search for: bypass, byPass, dataEntryBypass, DataEntryBypass, bypassDataEntry, skip data entry, isiClaimProcessSTP, processIClaimSTPMatching, processIClaimSTPMatchedCallback, STP matching, STPMatching, NDID, matched callback, STP flag fields on Claim / CMiCClaim / CaseDataEntry, and the SystemConfig keys they read.
-For each flow report: entry point (file, class.method, ~line, REST endpoint or trigger), what starts it (submit, callback, user action, scheduled job), conditions (channel, config key, user, status, phase, submission type, flags), and what it does to the claim and the case (route, status, settle, auto-fill).
+OUTPUT (same format every time):
+A) Table: File | Class.method | New/Changed | What changed (before -> after) | Why, with approximate line numbers.
+B) Existing code reused.
+C) Anything not compiled or not verified (say "not verified" when unsure).
+D) Manual UAT steps: which claim to Confirm & Close, the expected Further result, the expected journey and sequence values after the action (read the current values first, do not guess), and the reset plan.
 
-PART 2 - Can an engine claim satisfy those conditions?
-For each flow and each moment (creation, engine after-commit updateWork, Confirm & Close by the assessor, any callback that can arrive later for that caseId), answer yes/no/unsure with evidence:
-- Which fields of the engine claim matter (channel, submission type, bypass and STP fields, decision, caseId, source fields) and what value they have after prepareCopiedClaim / copyCMiCClaim (reset or copied?).
-- Which user the engine runs as, and whether the flow checks the user (for example bclm998).
-- Whether any callback, job or poller could pick up the engine's caseId or claimNo.
-- Whether Confirm & Close by an assessor on an engine claim can reach these flows differently from a manual copy claim.
-
-PART 3 - Guard analysis
-For every "yes" or "unsure" in Part 2: name the single best place for a guard (file, method, ~line), the marker that identifies an engine-created claim (note: the agreed marker is that the claim is linked to a journey sequence with SEQUENCENO greater than 1, looked up in the DB by claimNo + occurrence), and what the guard should do (skip STP handling and continue as a normal case). Compare with the existing auto-settle guard decision (slice 2) and say if one shared guard point can cover both. Do not write code.
-
-OUTPUT (short)
-A) Table: Flow | Real name in code | Entry point (file, method, ~line) | Trigger | Key conditions
-B) Table: Flow | Moment | Can an engine claim enter? (yes/no/unsure) | Evidence | Field values involved
-C) Guard proposal: place, marker, behaviour; shared with the auto-settle guard? (yes/no)
-D) Uncertain or not verified points; questions for the business
-Mark each statement [confirmed] (read in current code) or [inferred]. No customer personal data. Do not mention any person's name or company name.
+Constraints: Java code convention of the existing classes; claim number and any customer data must not be logged; do not compile or run the app unless I ask.
