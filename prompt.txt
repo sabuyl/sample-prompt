@@ -1,10 +1,5 @@
-Hi, I have a question about auto claim transfer (IHS-7361) when the next sequence is a different policy type.
+Hi, I need your confirmation on auto claim transfer (IHS-7361). My understanding is that a journey has only one IB.
 
-Example: Sequence 1 = CS, settled with a remaining amount. Sequence 2 = IB (Pending).
-Currently the system does not create the claim for sequence 2 and leaves it for manual creation.
-
-1. Should the system auto-create the next claim when the policy type changes (CS -> IB, and IB -> CS)?
-2. If yes, should it copy the same data as the manual "Copy Remain" / "Copy All", using the policy of the next sequence? Is there any data that must not be carried over?
-3. If no, should sequence 2 stay Pending, or move to another status (for example Manual Support)?
-
-Thanks.
+1. When the next sequence changes policy type (e.g. CS -> IB), should the system auto-create the next claim? It currently skips it.
+2. Can IB be in the middle or first, e.g. [CS, IB, CS] or [IB, CS]? Can Smart Claim or iClaim send these orders? I have a UAT journey with CS -> IB -> CS.
+3. If yes, should IB -> CS also auto-create the next claim?
