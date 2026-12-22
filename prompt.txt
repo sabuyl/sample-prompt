@@ -1,15 +1,17 @@
-STEP 2 APPROVED, with these changes.
+INVESTIGATION ONLY. Do not change, keep or undo any code. No git commands. Do not include personal data in the report.
 
-1. Remove the policy type skip for BOTH directions (CS -> IB and IB -> CS).
-2. Keep your plan points 2, 3 and 4. Apply the treatment type check (before lockSequenceForTransfer) and the post-init validation to both directions, using the rules of the TARGET business line.
-3. IB -> CS safety: a CS group policy has many members. The claim must belong to the same insured person as the previous claim. Never take the first row of a policy-only lookup. Use the sequence row's partyId/certNo/memberId; if they are empty, check whether the previous claim's insured can be used to find exactly one member on the CS policy with existing methods. If exactly one member cannot be identified, skip before the lock with a clear log, and leave sequence status and lock unchanged.
-4. CS -> CS must behave as today. Confirm that the unconditional set cannot blank brokerCode, policyOwnerPartyId, certNo or dependent fields when the CS snapshot returns empty values.
-5. Report (do not change): whether copied billing item categories and remaining amounts are valid for the target business line, and the right source for agencyOfficeCodeServicing.
+Context: from Claim Inquiry, "Copy All" / "Copy Remain" opens workflow/caseValidation. In "Claimant Profile", "Show Search" lets the user search and select another policy for the claim being copied. Then "New" calls /saveCaseValidation, which creates the claim.
+Question: can the auto transfer engine reuse this "change policy" logic? There are pending uncommitted changes in AutoTransferEngine.createNextClaim and ClaimHelper.initClaimByPartyIdAndPolicyNo; compare against them.
 
-Rules: team code convention, least new code, no new class/DTO/helper, manual copy and submit flows unchanged. LOG.info with prefix "[Auto Transfer]" on every skip with reason, LOG.error with the exception; include claimNo, occurrence, journeyId, sequenceNo; no personal data. No commit, no git commands, no unit tests.
+Trace the real code, with file, method and approximate line for each step:
+1. UI: the JS/HTML behind Show Search. Which endpoint and parameters does the policy search call (for IB and for CS)? Which filters are applied to the results?
+2. UI: when the user selects a row, which claim fields are set, cleared or recalculated in JS? Which further endpoints are called (party snapshot, eligibility, product/plan, billing)?
+3. UI: which validations or blocking popups run on selection and on "New" (treatment type, business line, duplicate claim, policy status, coverage at treatment date)?
+4. Server: in saveCaseValidation and the methods it calls, which fields come from the request (the newly selected policy) and which are recalculated server side? What happens to billing items, remaining amount, payee and claimPolicies when the policy differs from the original?
 
-OUTPUT:
-A) Table: File | Class.method (approx. line) | New/Changed | What changed (before -> after) | Why
-B) Existing code reused
-C) Not compiled / not verified
-D) Manual UAT for CS -> IB, IB -> CS and CS -> CS: SQL before/after, trigger, expected result, revert
+Then report:
+A) Table: Step | Manual copy does | Engine (pending changes) does | Gap | Reuse option
+B) Which server methods the engine can call as they are, which logic exists only in JS or inline in the REST method, and the smallest change to reuse it (no new class unless unavoidable)
+C) Does the manual flow allow IB <-> CS, and are there checks for it?
+D) What you could not verify from the code
+Stop after the report and wait for approval.
