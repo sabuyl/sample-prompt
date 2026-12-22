@@ -1,25 +1,22 @@
-Create a handoff file agent-report/handoff-ihs-7361.md so a new chat session can continue this ticket without the current conversation. Documentation only: do not change any source code, no git commands, no commit. No personal data (no names of people or claimants, no national IDs). If the file already exists, update it and keep the history.
+Write a SHORT one-page summary of ticket IHS-7361 "IB and CS Auto Connection" at the top of agent-report/handoff-ihs-7361.md (create the file if missing, keep existing history). Documentation only: no source code changes, no git commands, no commit, no personal data. Check the "Status" column against the current workspace; if something differs or cannot be verified, say so.
 
-Verify every code statement against the current workspace and mark anything you cannot verify as "not verified". Keep it concise.
+Scope: Story #3 (auto claim transfer engine) and Story #6 (exception/recovery), for both Cashless and Cash. Story #2 (journey tables, status hook) belongs to another developer. Current phase works on Cashless first; Cash comes later.
 
-Sections:
-1. Ticket: IHS-7361 "IB and CS Auto Connection". Our scope: Story #3 (auto claim transfer engine) and Story #6 (exception/recovery). Story #2 (journey tables, status hook) belongs to another developer. Current phase: Cashless only.
-2. Business rules, each marked Confirmed / Pending BA / Inferred from code:
-   - trigger on claim status change after commit (65/70 settlement, 93/91 declined / N/A)
-   - 65/70 with remaining > 0 -> Copy Remain, no remaining -> drop following sequences; 93 -> Copy All; 91 -> stop
-   - auto transfer flag = Y and next sequence Pending
-   - auto-create for CS -> IB and IB -> CS (confirmed by BA)
-   - person lookup on the next policy: IB by policyNo; CS by policyNo + certNo + memberId; not exactly one person -> skip
-   - national ID is NOT used to choose the person (no agreement)
-3. Open questions waiting for BA: treatment type "14" for CS -> IB (currently skipped); how to identify a CS person without memberId (partyId or dependentNo); whether 91 should also create the next claim.
-4. Code map: files, classes, methods with approximate lines, and what each does.
-5. Current state: what is implemented, the latest compile result and which edits it covers, what is kept or pending, what is NOT tested.
-6. Known gaps and risks: check whether the memberId filter still runs only when more than one row is returned; auto-settle guard for engine-created claims not built; Case360 case can remain if writeClaim fails; security review by a person needed before merge.
-7. Temporary / local-only changes never to commit: check which are present (DevRest.java, CXFConfig.java, DatasourceConfig.java, HCInternetRest.java, temporary Further test branch in ClaimRest, agent-report/, compile_task*.txt).
-8. UAT: test cases, expected results, what has been run.
-9. Next steps.
-10. Working rules: smallest change, team code convention, report before unclear changes, logs with "[Auto Transfer]", no commit, no git commands, no unit tests for this engine.
+| Item | Status |
+|---|---|
+| Engine creates the next claim (65/70 Copy Remain, 93 Copy All, 91 stop) | Coded; one UAT run (Copy All after decline) |
+| CS <-> IB and person lookup on the next policy | Changed 22/12, not tested |
+| Status hook call in updateStatus (93/91) | Kept, not tested |
+| Fix: Further from an engine claim overwrites sequence 1 | Coded, not tested |
+| Send journey info to Smart Claim | Coded; one send seen with 200 OK, not fully tested |
+| Auto-settle guard for engine-created claims | NOT built (biggest risk) |
+| Cash flow | Engine gate only: Cash allowed for channel 05 (iClaim), iCare (06) excluded. Not tested; Cash-specific rules not handled yet |
+| Story #6 exception/recovery | Not started as separate work; engine only skips and logs |
+| FSD review feedback | Not started |
 
-Also: from now on, update this file after each completed task, and read it first at the start of a new session.
+Waiting for BA: treatment type 14 for CS -> IB; CS person without memberId; status 91; Further from sequence 1; Simplify / CS confirm.
+Waiting for journey owner: IN_PROGRESS enum; COMPLETED vs SETTLEMENT_IN_PROGRESS; 95/97 do not call the hook; counters; data types sent to Smart Claim.
 
-Output: the file path and a short list of what you marked "not verified".
+Next steps: compile and keep; test CS -> CS, CS -> IB, IB -> CS, the updateStatus hook and the Further fix; build the auto-settle guard; handle the FSD feedback; after Cashless is tested, analyze Cash (iClaim): trigger point, auto-settle / STP on engine-created claims, journey status rules.
+
+Output: the file path and only the lines that differ from the workspace or could not be verified.
