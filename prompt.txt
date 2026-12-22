@@ -1,31 +1,10 @@
-Continue from the pending uncommitted changes in AutoTransferEngine.createNextClaim and ClaimHelper.initClaimByPartyIdAndPolicyNo. Make the smallest changes, follow the team code convention, no new class/DTO/helper, no refactoring outside scope. No commit, no git commands. No unit tests (manual UAT).
+There is no blocker. We will auto-create the next claim for IB -> CS as well as CS -> IB. My concern was only about the exception cases when the business line changes:
 
-Context: PartyServiceImpl.retrievePartyList searches by partyId when it is not empty (branch 3.1), otherwise by policyNo/memberId (branch 3.2). The engine must use branch 3.2.
+1. Treatment type "14" exists only for CS. For CS -> IB, if the previous claim has type 14, we plan not to auto-create it, so the user creates it manually. Is that OK, or should another type be used?
 
-Before coding, read branch 3.2 and report how policyNo, certNo and memberId are applied, for IB and for CS. If the engine cannot get the right rows through it, stop and report.
+2. For a CS target, we identify the member by the certificate / member number in the journey. If we cannot identify exactly one person, we plan not to auto-create.
 
-1. Find the person on the next policy the same way as the manual search, for EVERY next sequence (CS -> CS included, not only on a policy type change):
-   - Pass a blank partyId. Never use the previous claim's party id as a search key.
-   - CS target: policyNo + certNo + memberId from the sequence row (skip blank values).
-   - IB target: policyNo only.
-   - Keep only rows of the target policy, and of the certNo when the sequence has one (PartyRest filters this after the service call).
-   - If there is more than one row, narrow by the previous claim's national ID.
-   - If there is not exactly one row with a valid party id: log the reason and return BEFORE locking the sequence.
-   - Use that row's party id, certNo and memberId for initClaimByPartyIdAndPolicyNo.
-   No check that the person is the same as on the previous claim: the journey policies are chosen by the user.
+3. You mentioned "complete with any status". Our current rule is: 65/70 with remaining amount -> create, 93 -> create, 91 -> stop. Should 91 also create the next claim?
 
-2. Set businessLine and policyOwnerPartyId from the new policy snapshot always (null if empty), not only on a policy type change.
-
-3. fromCopyFunc: first list every place that reads it (file, method, line, effect). Set it to true on the engine-created claim only if the effects are safe for this flow; if any effect is doubtful, do not set it and report.
-
-Keep the other pending checks (treatment type, post-init validation) as they are.
-
-Logging: LOG.info with prefix "[Auto Transfer]" at each decision and every early return, with the reason, claimNo, occurrence, journeyId and sequenceNo; LOG.error with the exception. No personal data (no national ID, no names). No logs inside loops.
-
-Then compile, and state clearly whether the exit code covers these latest edits.
-
-Output:
-A) Table: File | Class.method (approx. line) | New/Changed | What changed (before -> after) | Why
-B) Existing code reused
-C) Not compiled / not verified
-D) Manual UAT for CS -> IB, IB -> CS, CS -> CS: SQL before/after, expected result, expected log lines, revert
+We assume auto transfer = Y is also required. Please correct me if not.
+4. For a CS policy in the ibCsConnection payload, are policyNo, certNo and memberId always mandatory? Example: with only policyNo + certNo, the search can return 2 persons (the member and a dependent), so we cannot know who the claim is for. If memberId can be empty, can the payload also send dependentNo, or how should we identify the person?
