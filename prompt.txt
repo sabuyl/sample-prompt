@@ -1,22 +1,27 @@
-TASK: REPORT ONLY. Do NOT change any file. Do NOT run any git command. Do not compile or run the app.
+Context: AutoTransferEngine.createNextClaim currently skips creation when the policy type changes between sequences (log: "IB/CS policy type changes between sequences, skip, manual creation needed").
+Business confirmation (22 Dec): when the CS claim of the current sequence is completed and eligible, the system must auto-create the next claim for an IB sequence (CS -> IB). IB can only be first or last in a journey.
+IB -> CS is not confirmed yet: keep the skip for IB -> CS.
 
-Question: when AutoTransferEngine.createNextClaim creates the claim for the next sequence with a different policy, does it rebuild the policy and party related data from the new policy, or does it only replace policyNo and keep the other fields copied from the previous claim?
+STEP 1 - INVESTIGATE AND REPORT (no edits)
+a) The exact skip condition (file, method, approx. line) and why it exists.
+b) Field table for the new IB claim: Field | Value today if the skip is removed | Source (next sequence row / ODS by new policy / previous CS claim / default) | Correct for IB? (yes / no / not verified). Cover at least policy, cert, dependent, party, client, member, insured data, policyOwnerPartyId, businessLine, treatmentType, ipdOpd, product and plan, claimPolicies, payee and bank, broker/agency/provider codes, benefit and billing items, totalBilledAmt, AI fields, ClaimOpt, Case360 index fields.
+c) The next sequence row can have PARTYID, MEMBERID and CERTNO = NULL. Show where the values come from then, and what happens if they cannot be resolved.
+d) What the manual Copy Claim / Copy Remain flow does extra on a CS -> IB change, and which of those methods the engine can reuse without a screen.
+e) The smallest change plan.
+Then STOP and wait for approval.
 
-Trace in the current code: prepareCopiedClaim / copyCMiCClaim, claimHelper.initClaimByPartyIdAndPolicyNo, every setter in createNextClaim after that, and ClaimService.writeClaim / saveClaim (which may overwrite fields again).
+STEP 2 - ONLY AFTER APPROVAL
+- Remove the skip for CS -> IB only.
+- Set the fields that must differ for IB by reusing existing methods, the same way the manual flow does.
+- If a payee, bank or policy value cannot be resolved, do not create a claim with CS data: log the reason and skip safely, leaving sequence status and lock unchanged.
 
-1) Field table, one row per field or list: Field | Final value in the new CLAIM | Source (next sequence row / ODS by new policy / previous claim / default / null) | Where set (file, method, approx. line) | Correct for a different policy? (yes / no / not verified)
-Cover at least: policyNo, certNo, dependentNo, dependentType, partyId, clientId, memberId, insured name/birth date/gender, policyOwnerPartyId, policy holder, product and plan codes, claimPolicies, businessLine, treatmentType, ipdOpd, insure type, payee and bank, broker/agency/office codes, providerCode, submissionType, benefit and billing items, totalBilledAmt, ClaimOpt, Case360 index fields.
-
-2) What happens when the next sequence row has PARTYID, MEMBERID or CERTNO = NULL? Where does the value come from then?
-
-3) Compare with the manual Copy Claim / Copy Remain screen when the user changes the policy: which of these fields does the screen take from the new policy that the engine does not?
-
-4) Does the IB/CS skip hide any of these gaps? List what would be wrong for CS -> IB if the skip were removed.
-
-Do not guess. Mark anything not read in code as "not verified". Do not include real customer data.
+RULES
+- Follow the team code convention. Least new code, no new class/DTO/helper, no refactoring outside this change. Do not change manual copy behaviour.
+- LOG.info with prefix "[Auto Transfer]" on important conditions and every early return (with reason); LOG.error with the exception. Include claimNo, occurrence, journeyId, sequenceNo. No personal data.
+- Do not commit, do not run git commands. No unit tests (manual UAT).
 
 OUTPUT:
-A) The field table
-B) Gaps and risks, ordered by impact (payment and payee first)
-C) Smallest fix proposal reusing existing methods (no code)
-D) Not verified points
+A) Table: File | Class.method (approx. line) | New/Changed | What changed (before -> after) | Why
+B) Existing code reused
+C) Not compiled / not verified
+D) Manual UAT: SQL before/after, how to trigger, expected result, how to revert
