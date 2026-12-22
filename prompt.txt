@@ -1,17 +1,31 @@
-INVESTIGATION ONLY. Do not change, keep or undo any code. No git commands. Do not include personal data in the report.
+Continue from the pending uncommitted changes in AutoTransferEngine.createNextClaim and ClaimHelper.initClaimByPartyIdAndPolicyNo. Make the smallest changes, follow the team code convention, no new class/DTO/helper, no refactoring outside scope. No commit, no git commands. No unit tests (manual UAT).
 
-Context: from Claim Inquiry, "Copy All" / "Copy Remain" opens workflow/caseValidation. In "Claimant Profile", "Show Search" lets the user search and select another policy for the claim being copied. Then "New" calls /saveCaseValidation, which creates the claim.
-Question: can the auto transfer engine reuse this "change policy" logic? There are pending uncommitted changes in AutoTransferEngine.createNextClaim and ClaimHelper.initClaimByPartyIdAndPolicyNo; compare against them.
+Context: PartyServiceImpl.retrievePartyList searches by partyId when it is not empty (branch 3.1), otherwise by policyNo/memberId (branch 3.2). The engine must use branch 3.2.
 
-Trace the real code, with file, method and approximate line for each step:
-1. UI: the JS/HTML behind Show Search. Which endpoint and parameters does the policy search call (for IB and for CS)? Which filters are applied to the results?
-2. UI: when the user selects a row, which claim fields are set, cleared or recalculated in JS? Which further endpoints are called (party snapshot, eligibility, product/plan, billing)?
-3. UI: which validations or blocking popups run on selection and on "New" (treatment type, business line, duplicate claim, policy status, coverage at treatment date)?
-4. Server: in saveCaseValidation and the methods it calls, which fields come from the request (the newly selected policy) and which are recalculated server side? What happens to billing items, remaining amount, payee and claimPolicies when the policy differs from the original?
+Before coding, read branch 3.2 and report how policyNo, certNo and memberId are applied, for IB and for CS. If the engine cannot get the right rows through it, stop and report.
 
-Then report:
-A) Table: Step | Manual copy does | Engine (pending changes) does | Gap | Reuse option
-B) Which server methods the engine can call as they are, which logic exists only in JS or inline in the REST method, and the smallest change to reuse it (no new class unless unavoidable)
-C) Does the manual flow allow IB <-> CS, and are there checks for it?
-D) What you could not verify from the code
-Stop after the report and wait for approval.
+1. Find the person on the next policy the same way as the manual search, for EVERY next sequence (CS -> CS included, not only on a policy type change):
+   - Pass a blank partyId. Never use the previous claim's party id as a search key.
+   - CS target: policyNo + certNo + memberId from the sequence row (skip blank values).
+   - IB target: policyNo only.
+   - Keep only rows of the target policy, and of the certNo when the sequence has one (PartyRest filters this after the service call).
+   - If there is more than one row, narrow by the previous claim's national ID.
+   - If there is not exactly one row with a valid party id: log the reason and return BEFORE locking the sequence.
+   - Use that row's party id, certNo and memberId for initClaimByPartyIdAndPolicyNo.
+   No check that the person is the same as on the previous claim: the journey policies are chosen by the user.
+
+2. Set businessLine and policyOwnerPartyId from the new policy snapshot always (null if empty), not only on a policy type change.
+
+3. fromCopyFunc: first list every place that reads it (file, method, line, effect). Set it to true on the engine-created claim only if the effects are safe for this flow; if any effect is doubtful, do not set it and report.
+
+Keep the other pending checks (treatment type, post-init validation) as they are.
+
+Logging: LOG.info with prefix "[Auto Transfer]" at each decision and every early return, with the reason, claimNo, occurrence, journeyId and sequenceNo; LOG.error with the exception. No personal data (no national ID, no names). No logs inside loops.
+
+Then compile, and state clearly whether the exit code covers these latest edits.
+
+Output:
+A) Table: File | Class.method (approx. line) | New/Changed | What changed (before -> after) | Why
+B) Existing code reused
+C) Not compiled / not verified
+D) Manual UAT for CS -> IB, IB -> CS, CS -> CS: SQL before/after, expected result, expected log lines, revert
