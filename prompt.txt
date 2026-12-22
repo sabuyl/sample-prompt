@@ -2,9 +2,8 @@ There is no blocker. We will auto-create the next claim for IB -> CS as well as 
 
 1. Treatment type "14" exists only for CS. For CS -> IB, if the previous claim has type 14, we plan not to auto-create it, so the user creates it manually. Is that OK, or should another type be used?
 
-2. For a CS target, we identify the member by the certificate / member number in the journey. If we cannot identify exactly one person, we plan not to auto-create.
+2. For a CS policy, we identify the person by policyNo, certNo and memberId in the ibCsConnection payload. Are all three always mandatory? Example: with only policyNo + certNo, the search can return 2 persons (the member and a dependent). In that case we plan not to auto-create. If memberId can be empty, how should we identify the person (for example, by sending dependentNo)?
 
 3. You mentioned "complete with any status". Our current rule is: 65/70 with remaining amount -> create, 93 -> create, 91 -> stop. Should 91 also create the next claim?
 
 We assume auto transfer = Y is also required. Please correct me if not.
-4. For a CS policy in the ibCsConnection payload, are policyNo, certNo and memberId always mandatory? Example: with only policyNo + certNo, the search can return 2 persons (the member and a dependent), so we cannot know who the claim is for. If memberId can be empty, can the payload also send dependentNo, or how should we identify the person?
