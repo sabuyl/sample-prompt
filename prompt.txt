@@ -1,23 +1,28 @@
-Task: Make the auto transfer engine carry the previous claim's comments to the new claim, and add one automatic transfer comment.
+Task: READ-ONLY analysis. Do not modify any file. Do not run git commands. Do not compile.
 
-Scope: engine flow only (AutoTransferEngine.createNextClaim). Do not change the manual Copy Claim / Copy Remain / Copy All behaviour, so do not change copyCMiCClaim.
+Observed on a test journey:
+- Sequence 1 (claim C500112141/1, IB) used data entry bypass: it was routed straight to Eligibility without Data Entry.
+- Confirm & Close at Eligibility then triggered the engine, which created sequence 2 (claim C500112147/1, CS).
+- The sequence 2 case opens on Data Entry. It was not bypassed.
+Business rule: an auto-created claim must land on Data Entry and be processed manually.
+I have also attached application logs of this run. Use them as evidence.
 
-Rules for the comments:
-1. Copy ALL comment rows of the previous claim (claim number + occurrence), all categories, to the new claim canonical before writeClaim, so that saveClaimComment saves them.
-2. Each copied row must be a new object with claimCommentId = null, otherwise it is silently dropped. Keep the comment text and type. Created by / date become the engine user and current time (accepted). Keep the order of the source rows.
-3. Add one more comment after them: "Claim Auto Transfer from <BusinessLine of the previous claim>: <previous claim number>/<occurrence>". Use the next SEQNO.
-4. Before coding the comment type for rule 3, find which category existing system-generated comments use and how the business line is displayed. If there is no clear choice, do the copy (rules 1-2), skip rule 3 and report the options.
-
-Code rules:
-- Follow team code conventions. Reuse existing methods (for example the comment repository method that finds by claim number and occurrence). No new class, DTO or helper.
-- Do NOT use saveClaimComments or any path that logs the comment entity. Confirm that the path you use does not log comment text. Never log comment content.
-- Log with LOG.info and prefix "[Auto Transfer]": claimNo, occurrence, journeyId, sequenceNo and the number of comments copied, plus the reason for any early return. LOG.error with the exception. No logging inside loops.
-- Do not commit. Do not run git commands. Do not touch local-only debug or config files.
-- No unit tests; the developer will test manually.
-- Do not use personal names or company names anywhere.
+Answer:
+1. Where is the data entry bypass decided? List every condition with File, Class.method and line.
+2. For each condition, give the value for sequence 1 and for sequence 2. Use the log first, then the code. Mark values that need a DB check.
+3. From the log, give the timeline of both claims: creation, bypass decision, routing, Confirm & Close, engine start, engine decision, new case creation. Quote the log line (time and class) for each step. Say which expected step has no log line.
+4. Does the engine flow ever call the bypass decision? If not, show the call chain.
+5. Can ANY later event route the engine-created claim past Data Entry (callbacks from OCR, GenAI, STP or Case360, updateWork, re-submit, a user re-opening the case)? List each path and whether it is blocked today.
+6. Report any error, warning or unexpected early return in the log, including in the engine flow.
+7. Conclusion: is a bypass guard needed? Yes / No, with the exact path that would need it. Keep this separate from the auto-settle guard.
 
 Output:
-A) Table: File | Class.method | New/Changed | Line | Before -> after | Why
-B) Code reused
-C) Points not compiled or not verified, including what happens to claim creation if reading or saving comments fails
-D) Manual UAT: read-only SQL comparing comments of the previous and new claim (no comment text shown), and the expected result
+A) Table: Condition | Seq 1 | Seq 2 | File / method / line | Log evidence
+B) Timeline from the log
+C) Conclusion
+D) Points not verified, and read-only SQL or extra log lines needed
+
+Rules:
+- Mark findings [confirmed] or [inferred].
+- Do not repeat customer data, national ID or comment text from the log.
+- Do not use personal or company names.
