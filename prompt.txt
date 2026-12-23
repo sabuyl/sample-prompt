@@ -1,1 +1,22 @@
-Hi, BA confirmed that AIA+ needs to get the new claim (as in the email). We don't have or don't know any API to update it back to AIA+ yet. Could your team provide one for us? Thanks!
+Task: READ-ONLY check. Do not modify any file. Do not run git commands. Do not compile.
+
+Context: the Data Entry page has a "Comment Screen" section (Date/Time, Category, Comment, with add and remove buttons). Some other screens show the same section. The team wants these comments to be carried over to the new claim that the auto transfer engine creates.
+
+Check:
+1. Find the Comment Screen section: UI file, model, REST endpoint, service, entity and table. Say what the comments are keyed by (claim number + occurrence, case ID, or other) and which other screens use the same section.
+2. Manual flow: when a user uses Copy Claim / Copy Remain / Copy All, are the existing comments copied to the new claim? Give File, Class.method and line.
+3. Engine flow: does AutoTransferEngine.createNextClaim (including prepareCopiedClaim and the copy and save methods it calls) copy them? Answer: Yes / No / Partly, with the exact line where they are copied or lost.
+4. Are comments held only on the claim canonical and written at save time, or saved separately? Does writeClaim from the engine persist them?
+5. Does any flow already add an automatic comment such as "Claim Auto Transfer from [BusinessLine]: [Claim Number]"?
+6. If not copied: name the existing method that could be reused. Do not write a code diff.
+
+Output:
+A) Table: Flow | Comments copied? | File | Class.method | Line
+B) Reusable existing code
+C) Points not verified
+D) Manual UAT: read-only SQL comparing the comments of the previous claim and the new claim, and the expected result
+
+Rules:
+- Mark each finding [confirmed] or [inferred].
+- Do not print real comment text or customer data.
+- Do not use personal names or company names.
