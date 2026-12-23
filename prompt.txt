@@ -1,6 +1,3 @@
-Read-only check, no code change, no git commands.
-When a journey claim becomes a Further claim, ClaimServiceImpl.saveClaim calls relinkJourneySequence.
-1. List every table and column it writes (old value -> new value), with Class.method and line.
-2. Are both journey tables updated (journey header and journey sequence), or only the sequence table?
-3. Does anything else in the same flow write to these tables afterwards (status hook, cancel of the old claim)?
-Then correct the FR-05 sentence in the FSD so that it matches exactly. Do not add ticket numbers or personal names.
+Replace the FR-05 bullet in 3.4.4 of FSD-Story3-3.4-final.md with the text below. Change nothing else. No code change, no git commands.
+
+- **Further claim (FR-05):** the engine never creates a Further claim. When a journey claim becomes a Further claim (selected in the Further Claim popup, or auto Further), the existing Further flow updates the claim's row in the journey sequence table (CLAIMJOURNEYSEQUENCE): CLAIMNO and OCCURRENCE are replaced with the claim number and new occurrence of the Further claim. No new sequence is added. Later status changes of the Further claim update that sequence and the journey, and the engine runs when it reaches status 65, 70 or 93. [To be confirmed: a Further claim created from the OPD Simplify screen does not move the sequence.]
