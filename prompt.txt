@@ -1,22 +1,23 @@
-Task: READ-ONLY check. Do not modify any file. Do not run git commands. Do not compile.
+Task: Make the auto transfer engine carry the previous claim's comments to the new claim, and add one automatic transfer comment.
 
-Context: the Data Entry page has a "Comment Screen" section (Date/Time, Category, Comment, with add and remove buttons). Some other screens show the same section. The team wants these comments to be carried over to the new claim that the auto transfer engine creates.
+Scope: engine flow only (AutoTransferEngine.createNextClaim). Do not change the manual Copy Claim / Copy Remain / Copy All behaviour, so do not change copyCMiCClaim.
 
-Check:
-1. Find the Comment Screen section: UI file, model, REST endpoint, service, entity and table. Say what the comments are keyed by (claim number + occurrence, case ID, or other) and which other screens use the same section.
-2. Manual flow: when a user uses Copy Claim / Copy Remain / Copy All, are the existing comments copied to the new claim? Give File, Class.method and line.
-3. Engine flow: does AutoTransferEngine.createNextClaim (including prepareCopiedClaim and the copy and save methods it calls) copy them? Answer: Yes / No / Partly, with the exact line where they are copied or lost.
-4. Are comments held only on the claim canonical and written at save time, or saved separately? Does writeClaim from the engine persist them?
-5. Does any flow already add an automatic comment such as "Claim Auto Transfer from [BusinessLine]: [Claim Number]"?
-6. If not copied: name the existing method that could be reused. Do not write a code diff.
+Rules for the comments:
+1. Copy ALL comment rows of the previous claim (claim number + occurrence), all categories, to the new claim canonical before writeClaim, so that saveClaimComment saves them.
+2. Each copied row must be a new object with claimCommentId = null, otherwise it is silently dropped. Keep the comment text and type. Created by / date become the engine user and current time (accepted). Keep the order of the source rows.
+3. Add one more comment after them: "Claim Auto Transfer from <BusinessLine of the previous claim>: <previous claim number>/<occurrence>". Use the next SEQNO.
+4. Before coding the comment type for rule 3, find which category existing system-generated comments use and how the business line is displayed. If there is no clear choice, do the copy (rules 1-2), skip rule 3 and report the options.
+
+Code rules:
+- Follow team code conventions. Reuse existing methods (for example the comment repository method that finds by claim number and occurrence). No new class, DTO or helper.
+- Do NOT use saveClaimComments or any path that logs the comment entity. Confirm that the path you use does not log comment text. Never log comment content.
+- Log with LOG.info and prefix "[Auto Transfer]": claimNo, occurrence, journeyId, sequenceNo and the number of comments copied, plus the reason for any early return. LOG.error with the exception. No logging inside loops.
+- Do not commit. Do not run git commands. Do not touch local-only debug or config files.
+- No unit tests; the developer will test manually.
+- Do not use personal names or company names anywhere.
 
 Output:
-A) Table: Flow | Comments copied? | File | Class.method | Line
-B) Reusable existing code
-C) Points not verified
-D) Manual UAT: read-only SQL comparing the comments of the previous claim and the new claim, and the expected result
-
-Rules:
-- Mark each finding [confirmed] or [inferred].
-- Do not print real comment text or customer data.
-- Do not use personal names or company names.
+A) Table: File | Class.method | New/Changed | Line | Before -> after | Why
+B) Code reused
+C) Points not compiled or not verified, including what happens to claim creation if reading or saving comments fails
+D) Manual UAT: read-only SQL comparing comments of the previous and new claim (no comment text shown), and the expected result
