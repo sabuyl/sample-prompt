@@ -1,23 +1,26 @@
-Task: READ-ONLY analysis. Do not modify any file. Do not run git commands. Do not compile.
+Task: READ-ONLY recall. Do not modify any file or document. Do not run git commands. Do not compile.
 
-Context: IHS-7361 "IB and CS Auto Connection". The auto transfer engine creates the next claim by copying the previous claim. The team needs to know how comment / remark / note fields are handled when a claim is copied, both in the manual copy flow (Copy Claim, Copy Remain, Copy All) and in the engine copy flow.
+Context: IHS-7361. Earlier, the CMIC "Policy Per Life" popup was changed with your help: the list was split into Active and Terminate tables, and the columns Product Short Name, Deduct Total and Deduct Accumulate were added. The team now needs to update section 3.2 (FR-01B) of the FSD. Rebuild what was implemented.
 
-Please:
-1. Search the codebase for comment, remark and note fields on the claim: entity, DTO, claim canonical, and UI model. For each, list where it is read and written.
-2. Trace the manual copy flow. For each comment field, state whether it is copied, cleared, reset or left empty, with File, Class.method and approximate line number.
-3. Trace the engine copy flow: AutoTransferEngine.createNextClaim, prepareCopiedClaim, and the copy method they call. Give the same detail for each comment field.
-4. Compare the two flows, one row per field: Field | Manual copy | Engine copy | Difference | Source line.
-5. Check whether any comment text is written to the audit trail, sent to Smart Claim or another service, or included in any log line.
-6. Check whether comment content can contain personal data and whether it is logged anywhere. Name the log statement if it is.
+Steps:
+1. If you still have notes or history of this work, use them. Also check agent-report/ and similar notes in the workspace. Say which sources you actually found. Do not claim to remember something you cannot show in a file.
+2. Search the code for the popup: UI page and script, REST endpoint, service, helper, DTO, queries.
+3. For each of these, describe the business logic as the code does it now:
+   - Which policies are listed, and the Active / Terminate rule
+   - Sort order (CS vs IB, member vs spouse, effective date, any special CS policy group)
+   - Product Short Name: data source
+   - Deductible flag (R0161 rule): where it is used
+   - Deduct Total: data source and formula
+   - Deduct Accumulate: formula, claim history criteria (party, policy, coverage, incident date in policy year, claim statuses)
+   - Behaviour when a value is missing or a call fails
 
 Output format:
-A) Table: File | Class.method | Field | Manual copy | Engine copy | Note
-B) Existing code that a fix could reuse (method names only)
-C) Points not verified (runtime behaviour, configuration, data in UAT)
-D) Questions for the business owner, for anything the code does not answer
+A) Table: Item | Current behaviour | File | Class.method or function | Approx. line | [confirmed] or [inferred]
+B) Differences between the code and these FSD statements: the column "Deduct Accumulate" shows the deductible limit minus the qualifying accumulation; CS is listed before IB; the CS member comes before the spouse; the oldest effective date is used among multiple member policies
+C) Items you could not find in the code
+D) Draft English text for FSD 3.2.1 Business Logic, based only on [confirmed] items. Show it in the chat, do not write it to any file.
 
 Rules:
-- Mark each finding as [confirmed] (read in code) or [inferred] (reasoning only).
-- Do not propose a code diff.
+- Do not invent business rules or numbers.
 - Do not use personal names or company names in any output.
-- Do not include customer data in the output.
+- Do not include customer data.
