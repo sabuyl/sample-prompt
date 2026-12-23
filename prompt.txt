@@ -1,1 +1,1 @@
-7. Further claim (FR-05): the auto-created claim gets a new claim number and occurrence 1. If it becomes a Further claim during processing (Further Claim popup or auto Further), the existing Further flow applies and the sequence is updated with the Further claim number and occurrence.
+Hi, BA confirmed that AIA+ needs to get the new claim (as in the email). We don't have or don't know any API to update it back to AIA+ yet. Could your team provide one for us? Thanks!
