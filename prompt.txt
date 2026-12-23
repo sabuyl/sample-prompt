@@ -1,22 +1,23 @@
-Write a SHORT one-page summary of ticket IHS-7361 "IB and CS Auto Connection" at the top of agent-report/handoff-ihs-7361.md (create the file if missing, keep existing history). Documentation only: no source code changes, no git commands, no commit, no personal data. Check the "Status" column against the current workspace; if something differs or cannot be verified, say so.
+Task: READ-ONLY analysis. Do not modify any file. Do not run git commands. Do not compile.
 
-Scope: Story #3 (auto claim transfer engine) and Story #6 (exception/recovery), for both Cashless and Cash. Story #2 (journey tables, status hook) belongs to another developer. Current phase works on Cashless first; Cash comes later.
+Context: IHS-7361 "IB and CS Auto Connection". The auto transfer engine creates the next claim by copying the previous claim. The team needs to know how comment / remark / note fields are handled when a claim is copied, both in the manual copy flow (Copy Claim, Copy Remain, Copy All) and in the engine copy flow.
 
-| Item | Status |
-|---|---|
-| Engine creates the next claim (65/70 Copy Remain, 93 Copy All, 91 stop) | Coded; one UAT run (Copy All after decline) |
-| CS <-> IB and person lookup on the next policy | Changed 22/12, not tested |
-| Status hook call in updateStatus (93/91) | Kept, not tested |
-| Fix: Further from an engine claim overwrites sequence 1 | Coded, not tested |
-| Send journey info to Smart Claim | Coded; one send seen with 200 OK, not fully tested |
-| Auto-settle guard for engine-created claims | NOT built (biggest risk) |
-| Cash flow | Engine gate only: Cash allowed for channel 05 (iClaim), iCare (06) excluded. Not tested; Cash-specific rules not handled yet |
-| Story #6 exception/recovery | Not started as separate work; engine only skips and logs |
-| FSD review feedback | Not started |
+Please:
+1. Search the codebase for comment, remark and note fields on the claim: entity, DTO, claim canonical, and UI model. For each, list where it is read and written.
+2. Trace the manual copy flow. For each comment field, state whether it is copied, cleared, reset or left empty, with File, Class.method and approximate line number.
+3. Trace the engine copy flow: AutoTransferEngine.createNextClaim, prepareCopiedClaim, and the copy method they call. Give the same detail for each comment field.
+4. Compare the two flows, one row per field: Field | Manual copy | Engine copy | Difference | Source line.
+5. Check whether any comment text is written to the audit trail, sent to Smart Claim or another service, or included in any log line.
+6. Check whether comment content can contain personal data and whether it is logged anywhere. Name the log statement if it is.
 
-Waiting for BA: treatment type 14 for CS -> IB; CS person without memberId; status 91; Further from sequence 1; Simplify / CS confirm.
-Waiting for journey owner: IN_PROGRESS enum; COMPLETED vs SETTLEMENT_IN_PROGRESS; 95/97 do not call the hook; counters; data types sent to Smart Claim.
+Output format:
+A) Table: File | Class.method | Field | Manual copy | Engine copy | Note
+B) Existing code that a fix could reuse (method names only)
+C) Points not verified (runtime behaviour, configuration, data in UAT)
+D) Questions for the business owner, for anything the code does not answer
 
-Next steps: compile and keep; test CS -> CS, CS -> IB, IB -> CS, the updateStatus hook and the Further fix; build the auto-settle guard; handle the FSD feedback; after Cashless is tested, analyze Cash (iClaim): trigger point, auto-settle / STP on engine-created claims, journey status rules.
-
-Output: the file path and only the lines that differ from the workspace or could not be verified.
+Rules:
+- Mark each finding as [confirmed] (read in code) or [inferred] (reasoning only).
+- Do not propose a code diff.
+- Do not use personal names or company names in any output.
+- Do not include customer data in the output.
