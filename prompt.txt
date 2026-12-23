@@ -1,1 +1,24 @@
-Do not edit any document. Skip the file change in Part 2. Instead, print in the chat the final 3.2.1 text, adjusted to match the current code, and mark any sentence that depends on your open question with "[To be confirmed]". Then give outputs A, B, D and E, including the full detail of the open question and the options.
+Task: Two parts, in this order. Part 1: verify one finding (read-only code). Part 2: update the FSD. Do not change any code. Do not run git commands. Do not commit.
+
+PART 1 - verify "manual Further does not move the journey sequence"
+An earlier code analysis found that Confirm Medical sets CMiCFlags.doAutoFurther = "Y" for EVERY Further claim, including one the user picks in the popup, and that relinkJourneySequence then runs for both. Your last answer says a manual Further does not move the sequence.
+1. List every way a user or the system can create a Further claim (popup after Confirm & Close, auto on page, Smart Claim callback, any other manual screen or button).
+2. For each, state whether doAutoFurther is set and whether relinkJourneySequence runs, with File, Class.method and approximate line.
+3. Conclude: Gap confirmed, or not a gap. Name the exact path if a gap exists.
+
+PART 2 - update FSD-Story3-3.4-final.md
+Add only the items below, in the matching subsections, keeping the existing style. Do not rewrite other text.
+a) Remaining Reimbursement Amount: table CLAIMPAYMENTWORKING; for each service category, remaining = MAX(presented amount) - SUM(eligible amount); only categories with remaining > 0 are kept and added up. For a declined claim (93) whose total is 0, the total billed amount of the claim is used. Include the query from your previous answer.
+b) New claim: after FR-09.1 / FR-09.2, FR-10 creates the case and the claim directly, without the Create Manual screen. New claim number, occurrence 1, status 10 (Claim Received). The case is unlocked and stays at Data Entry with the data copied by the engine. The engine does not route, calculate or settle the claim.
+c) Section 3.4.4, Further claim (FR-05): the engine never creates a Further claim. Describe how the sequence follows a Further claim according to the result of Part 1. If a gap is confirmed, add a document comment "To be confirmed" instead of stating a rule.
+d) iClaim (AIA+): out of scope for this phase (future phase in the BRD). Note: the engine already runs for Cash claims from iClaim (channel 05), and no path sends the new claim to AIA+.
+
+Rules:
+- State only what the code shows or what is written above. Do not add ticket numbers, personal names or company names to the document.
+- Do not include customer data.
+
+Output:
+A) Table: Further path | doAutoFurther set | Sequence moved | File / method / line
+B) Conclusion on the gap
+C) Table: Section | Text added
+D) Points not verified
