@@ -1,26 +1,45 @@
-Task: READ-ONLY recall. Do not modify any file or document. Do not run git commands. Do not compile.
+Task: Two parts, in this order. Part 1: check the "Deduct Accumulate" value of the Policy Per Life popup and fix it only if it is wrong. Part 2: update the FSD.
 
-Context: IHS-7361. Earlier, the CMIC "Policy Per Life" popup was changed with your help: the list was split into Active and Terminate tables, and the columns Product Short Name, Deduct Total and Deduct Accumulate were added. The team now needs to update section 3.2 (FR-01B) of the FSD. Rebuild what was implemented.
+PART 1 - code
+Context: ClaimDeductRepositoryHbmImpl.findDeductAccumulateByPolicyNos (~L1036-1075) and PolicyPerLifePopupHelper.applyDeductAccumulates (~L110-127).
+Expected rule: for each policy number, the sum of the deductible amounts already applied UNDER THAT POLICY, on claims with status 65, 70 or 80, where the popup reference date is within the policy year.
 
-Steps:
-1. If you still have notes or history of this work, use them. Also check agent-report/ and similar notes in the workspace. Say which sources you actually found. Do not claim to remember something you cannot show in a file.
-2. Search the code for the popup: UI page and script, REST endpoint, service, helper, DTO, queries.
-3. For each of these, describe the business logic as the code does it now:
-   - Which policies are listed, and the Active / Terminate rule
-   - Sort order (CS vs IB, member vs spouse, effective date, any special CS policy group)
-   - Product Short Name: data source
-   - Deductible flag (R0161 rule): where it is used
-   - Deduct Total: data source and formula
-   - Deduct Accumulate: formula, claim history criteria (party, policy, coverage, incident date in policy year, claim statuses)
-   - Behaviour when a value is missing or a call fails
+Check before editing:
+1. Do ClaimPaymentWorking and ClaimPaymentWorkingDedu rows carry the policy number, or a key that links to the claim policy?
+2. Does the query add amounts of other policies on the same claim?
+3. Can the join to CLAIMPOLICYPLAN count amounts more than once?
+4. Can the same deductible exist in both tables and be counted twice?
+5. How do Deduct Inquiry and settlement detail calculate it? Reuse that if possible.
 
-Output format:
-A) Table: Item | Current behaviour | File | Class.method or function | Approx. line | [confirmed] or [inferred]
-B) Differences between the code and these FSD statements: the column "Deduct Accumulate" shows the deductible limit minus the qualifying accumulation; CS is listed before IB; the CS member comes before the spouse; the oldest effective date is used among multiple member policies
-C) Items you could not find in the code
-D) Draft English text for FSD 3.2.1 Business Logic, based only on [confirmed] items. Show it in the chat, do not write it to any file.
+Fix only if 2, 3 or 4 is a real defect AND the correct fix is clear from existing code. Apply the smallest possible change. If the fix is unclear or there is more than one reasonable option, do not edit code; report the options and continue to Part 2.
+
+PART 2 - document
+Document: [FSD file name and folder]
+Section: 3.2 FR-01B, subsection 3.2.1 Business Logic.
+Replace the whole body of 3.2.1 with the text below. Keep the heading and list styles. Do not change other sections. Save as a copy with suffix "_draft"; keep the original unchanged.
+The Deduct Accumulate sentence must match the code after Part 1. If it does not, correct the sentence. If Part 1 left an open defect or question, add a document comment on that sentence: "To be confirmed".
+
+The "List policy in Per life" popup (Data Entry, Benefit Determination, Pre-Auth Adjudication, Pre-Auth Review) lists the claimant's policies from ODS, shown once per policy / certificate / membership number. Unsupported coverage types are excluded.
+1. Policies are split into two tables:
+   - Active: status Active or Premium Paying (CS: "A"; GPSE: "1" or "37"). CS, OL and PA policies with a blank status are also Active.
+   - Terminated: all other policies.
+2. Order in each table: CS, then OL/PA, then others.
+3. Three columns are added to help the assessor:
+   - Product Short Name: short names of all coverages of the policy.
+   - Deduct Total (OL/PA only): deductible limit of the policy's deductible plan. Blank if there is none, or more than one plan or limit.
+   - Deduct Accumulate (only when Deduct Total has a value): total deductible already applied on claims of the policy with status 65, 70 or 80 in the policy year. Shows 0 if none, and red if above Deduct Total.
+4. If a value cannot be retrieved, its cell is left blank. If the policy list cannot be retrieved, both tables are empty.
 
 Rules:
-- Do not invent business rules or numbers.
-- Do not use personal names or company names in any output.
-- Do not include customer data.
+- Follow team code conventions. Reuse existing methods. No new class or DTO. No refactor outside scope.
+- Any new log uses the prefix "[Policy Per Life]", includes claimNo and occurrence where available, no personal data, not inside a loop.
+- Do not commit. Do not run git commands. Do not touch local-only debug or config files. Never commit the document.
+- No unit tests; the developer will test manually.
+- Do not use personal names or company names anywhere.
+
+Output:
+A) Answers to checks 1-5
+B) Table: File | Class.method | New/Changed | Before -> after | Why
+C) Final Deduct Accumulate sentence and the saved document path
+D) Points not compiled or not verified
+E) Manual UAT: read-only SQL comparing expected and popup value for a claim with two or more policies
