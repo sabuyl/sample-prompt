@@ -1,24 +1,5 @@
-REPORT ONLY. Do not modify any file, do not run git, do not write code.
-
-Observed on UAT (please verify, do not assume):
-- Journey JRN0000102, 3 sequences: seq 1 = IB, seq 2 = CS, seq 3 = CS, each with a different policy number.
-- Seq 1 is linked to claim C500112178 / occurrence 1. It was submitted from channel 01. Nobody changed the policy manually.
-- The CLAIM row (claim status 65) seems to carry the policy number of seq 2 (CS), not the IB policy of seq 1.
-- After seq 1 became COMPLETED, seq 2 and seq 3 became DROP.
-
-Investigate, with file, method and approximate line for every statement:
-1. On first submission, where does CLAIM.POLICYNO / BUSINESSLINE come from (which request field)? Trace it through submitClaims up to the save.
-2. Where do SEQUENCENO, BUSINESSCODE and POLICYNO of the journey sequences come from (checkAndSaveClaimJourney and the ibCsConnection request, including preferSequence)?
-3. Is there any validation that the claim's policy equals the policy of sequence 1? Can the two sources differ, and in which case?
-4. How does the status hook decide that this claim belongs to sequence 1? Does it compare the policy number?
-5. Can anything after submission change CLAIM.POLICYNO (data entry, medical, AI or callback flows)?
-6. If the claim is really on the CS policy of seq 2, what does the Auto Transfer engine do with it: how is Remaining calculated, does it check the current claim's policy, and is DROP correct?
-
-Also give SQL Server SELECT queries (placeholders <CLAIM_NO>, <OCCURRENCE>, <JOURNEY_ID>) to confirm the cause, including any table that keeps the original submission request if the code stores it. Use only table and column names verified in the code.
-
-Output:
-A) Short conclusion: the most likely cause, with confidence level.
-B) Table: Question | Finding | File / method / line.
-C) What could not be verified.
-D) The SQL queries.
-Do not print real policy numbers or personal data; use placeholders.
+Hi David, on first submission with autoTransfer = Y:
+1. CLAIM.POLICYNO is taken from the first element of ibCsConnection.policies (ClaimsSubmissionHelper ~L791-797).
+2. SEQUENCENO is taken from preferSequence.
+So if the array order is CS, IB, CS and IB has preferSequence = 1, the claim is created on the CS policy but linked to sequence 1 (IB). We seem to see this on UAT (JRN0000102).
+Should the claim use the policy with preferSequence = 1, or does Smart Claim always send the array sorted?
