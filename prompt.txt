@@ -1,24 +1,16 @@
-REPORT FIRST. Do not modify any file yet, do not run git.
+OK, implement your proposal with these decisions.
 
-Goal: keep CLAIMJOURNEY.COMPLETEDSEQUENCE and CURRENTSEQUENCENO up to date.
-- COMPLETEDSEQUENCE = number of finished sequences of the journey.
-- CURRENTSEQUENCENO = SEQUENCENO of the sequence that is running now.
-
-Report, with file, method and approximate line:
-1. Every place that writes these two columns today (including the journey status hook). Has anything changed so they are updated after status 10?
-2. Every place where SEQUENCESTATUS changes (hook on settle/decline, engine DROP, engine claim creation and linking, further claim relink).
-3. Existing service/repository methods that can be reused to load all sequences and update the journey.
-
-Then propose the smallest change:
-- Prefer one method that recalculates both values from the sequence rows (no "+1"), so running twice (status 65 then 70) gives the same result.
-- The set of statuses counted as finished must be in one place, because it is not confirmed yet.
-- Avoid changing the journey status hook logic. If a hook change is unavoidable, say why.
-- Follow team conventions, no new DTO or helper class unless needed, no unit tests.
-- Logs: LOG.info with prefix "[Auto Transfer]", with claimNo, occurrence, journeyId, old and new values.
+1. FINISHED_SEQUENCE_STATUSES = COMPLETED, DECLINED, NOT_APPLICABLE, DROP. Do not include ERROR, MANUAL_SUPPORT, REVERSED, CANCELLED, PENDING or UNDER_ASSESSMENT. Add a short comment that this set is not confirmed by the BA yet. Do not change the existing terminalStatuses list in the hook.
+2. CURRENTSEQUENCENO = highest SEQUENCENO among rows that have a CLAIMNO. If no row has one, leave the current value unchanged. Ignore rows with null SEQUENCENO.
+3. refreshJourneyProgress must never break the caller: the hook runs inside the settlement transaction. Catch exceptions inside the method and LOG.error(message, throwable) with claimNo, occurrence and journeyId. Tell me if any failure could still mark the outer transaction rollback-only despite the catch.
+4. Reload the journey and sequence rows by id inside the method. Do not pass in old entities.
+5. Hook: add only the single call after the sequence update. No other change to the hook.
+6. Engine: add the call in the DROP branch and in createNextClaim after the next sequence is linked.
+7. Log with LOG.info, prefix "[Auto Transfer]": claimNo, occurrence, journeyId, old and new values. Log every early return with the reason.
+8. Smallest change possible, follow team conventions, no new DTO or helper class, no unit tests, no backfill of old journeys, do not commit, do not run git.
 
 Output:
-A) Table: File | Class.method | New/Modified | Change | Why.
-B) Code that will be reused.
-C) Risks and unverified points.
-D) Manual test steps with SQL before/after.
-Then stop and wait for OK.
+A) Table: File | Class.method | New/Modified | What changed (before -> after) | Why, with line numbers.
+B) Code reused.
+C) Anything not compiled or not verified.
+D) Manual UAT steps with SQL before/after and expected values using the rules above.
