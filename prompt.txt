@@ -1,5 +1,24 @@
-Hi David, on first submission with autoTransfer = Y:
-1. CLAIM.POLICYNO is taken from the first element of ibCsConnection.policies (ClaimsSubmissionHelper ~L791-797).
-2. SEQUENCENO is taken from preferSequence.
-So if the array order is CS, IB, CS and IB has preferSequence = 1, the claim is created on the CS policy but linked to sequence 1 (IB). We seem to see this on UAT (JRN0000102).
-Should the claim use the policy with preferSequence = 1, or does Smart Claim always send the array sorted?
+REPORT FIRST. Do not modify any file yet, do not run git.
+
+Goal: keep CLAIMJOURNEY.COMPLETEDSEQUENCE and CURRENTSEQUENCENO up to date.
+- COMPLETEDSEQUENCE = number of finished sequences of the journey.
+- CURRENTSEQUENCENO = SEQUENCENO of the sequence that is running now.
+
+Report, with file, method and approximate line:
+1. Every place that writes these two columns today (including the journey status hook). Has anything changed so they are updated after status 10?
+2. Every place where SEQUENCESTATUS changes (hook on settle/decline, engine DROP, engine claim creation and linking, further claim relink).
+3. Existing service/repository methods that can be reused to load all sequences and update the journey.
+
+Then propose the smallest change:
+- Prefer one method that recalculates both values from the sequence rows (no "+1"), so running twice (status 65 then 70) gives the same result.
+- The set of statuses counted as finished must be in one place, because it is not confirmed yet.
+- Avoid changing the journey status hook logic. If a hook change is unavoidable, say why.
+- Follow team conventions, no new DTO or helper class unless needed, no unit tests.
+- Logs: LOG.info with prefix "[Auto Transfer]", with claimNo, occurrence, journeyId, old and new values.
+
+Output:
+A) Table: File | Class.method | New/Modified | Change | Why.
+B) Code that will be reused.
+C) Risks and unverified points.
+D) Manual test steps with SQL before/after.
+Then stop and wait for OK.
