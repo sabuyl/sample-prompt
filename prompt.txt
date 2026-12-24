@@ -1,28 +1,12 @@
-Task: READ-ONLY analysis. Do not modify any file. Do not run git commands. Do not compile.
+Read the existing code only. Do not modify any file, do not run git or any command.
 
-Observed on a test journey:
-- Sequence 1 (claim C500112141/1, IB) used data entry bypass: it was routed straight to Eligibility without Data Entry.
-- Confirm & Close at Eligibility then triggered the engine, which created sequence 2 (claim C500112147/1, CS).
-- The sequence 2 case opens on Data Entry. It was not bypassed.
-Business rule: an auto-created claim must land on Data Entry and be processed manually.
-I have also attached application logs of this run. Use them as evidence.
+Find how the code gets the deduct limit (PLAN.DEDUCTLIMIT, DEDUCTIND = 'Y') and the deduct accumulate amount (for example DEDUCTR2_AMOUNT and the Deduct Inquiry screen).
 
-Answer:
-1. Where is the data entry bypass decided? List every condition with File, Class.method and line.
-2. For each condition, give the value for sequence 1 and for sequence 2. Use the log first, then the code. Mark values that need a DB check.
-3. From the log, give the timeline of both claims: creation, bypass decision, routing, Confirm & Close, engine start, engine decision, new case creation. Quote the log line (time and class) for each step. Say which expected step has no log line.
-4. Does the engine flow ever call the bypass decision? If not, show the call chain.
-5. Can ANY later event route the engine-created claim past Data Entry (callbacks from OCR, GenAI, STP or Case360, updateWork, re-submit, a user re-opening the case)? List each path and whether it is blocked today.
-6. Report any error, warning or unexpected early return in the log, including in the engine flow.
-7. Conclusion: is a bypass guard needed? Yes / No, with the exact path that would need it. Keep this separate from the auto-settle guard.
+Give me SQL Server SELECT queries to check, by claim number:
+1. The deduct limit of the claim's policy/plan.
+2. The deduct amount of this claim.
+3. The accumulated deduct for the same policy in the same policy year.
 
-Output:
-A) Table: Condition | Seq 1 | Seq 2 | File / method / line | Log evidence
-B) Timeline from the log
-C) Conclusion
-D) Points not verified, and read-only SQL or extra log lines needed
+Use <CLAIM_NO> and <OCCURRENCE> as placeholders. Use only table and column names that you verified in the code, and do the joins exactly as the code does.
 
-Rules:
-- Mark findings [confirmed] or [inferred].
-- Do not repeat customer data, national ID or comment text from the log.
-- Do not use personal or company names.
+Output only the SQL queries in one code block, with no explanation or any other text.
