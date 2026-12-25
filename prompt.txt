@@ -1,11 +1,19 @@
-Hi [BA name],
+REPORT ONLY. Do not change any file, do not run git or any command.
 
-Thank you for your answer. Could you please help me confirm a few points about the COMPLETEDSEQUENCE counter?
+Context (IHS-7361): the auto transfer engine creates the next claim and leaves it on Data Entry. Business rule: an auto created claim must NOT be settled automatically; an assessor must review it. It does not use data entry bypass. The concern is what happens AFTER the user presses Confirm & Close on the Data Entry screen.
 
-1. My understanding is that DROP sequences should not be counted as completed. For example, if a journey has 3 sequences, 2 are completed and 1 is dropped, COMPLETEDSEQUENCE should be 2. Is that correct?
+An earlier analysis suggested: confirmMedical -> processClaim -> OCR/FWA/AI -> callback -> processIPDSettle -> settleClaim. Verify this against the CURRENT code, do not assume it is still correct.
 
-2. Should NOT_APPLICABLE sequences also be excluded from the count?
+Report:
+A) The exact call chain from the Data Entry Confirm & Close button to any automatic settlement, including async callbacks (OCR, GenAI, IPP, FWA, NDID unpend). Give file, class.method, line.
+B) Every condition needed for auto settlement (phase, treatment type, business line, cash/cashless, SystemConfig or property keys, AI billing status, user role, NDID result).
+C) A table: Cashless/Cash x IPD/OPD x IB/CS -> can auto settle yes/no, and why.
+D) Every other way an engine created claim could be settled or finished without an assessor after this step (other settle methods, auto decline, auto further, provider settlement). For each: reachable for this claim or not, and why.
+E) Does any current check already stop an engine created claim (fromCaseId, claimJourney, copy flags, STP flags)?
+F) Guard proposal: in ClaimHelper.processIPDSettle (or a better single point if you find one), do not auto settle when the claim is linked to a journey sequence with SEQUENCENO > 1 (lookup in DB by claimNo + occurrence). Say what the case does next (routing), what the assessor no longer sees, side effects on normal claims, and which paths from D the guard does not cover. File | Class.method | change | why.
 
-3. For a declined claim, you mentioned that the sequence status is "completed". Currently the system shows DECLINED. Should we keep DECLINED (and still count it as completed), or change the status to COMPLETED?
+Rules for a later implementation: follow the team code convention, minimum new code, reuse existing methods, no new class/DTO/helper, LOG.info with prefix "[Auto Transfer]" including claimNo + occurrence, journeyId and sequenceNo, no personal data, no unit tests, no commit or git commands.
 
-Thank you very much, and please let me know if I have misunderstood anything.
+Also give SELECT-only SQL to read the related config values in UAT, using only table and column names verified in the code.
+
+Mark every point as "read in code" or "assumption".
