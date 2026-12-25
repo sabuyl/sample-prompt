@@ -1,6 +1,30 @@
-Yesterday I worked on IB and CS:
-- Tested copying comments to the new claim: it works.
-- Checked why a claim uses a CS policy but is in step 1 (IB): the system takes the first policy in the list. I am asking which policy we should use.
-- Checked the journey counting numbers and planned how to fix them.
+REPORT ONLY. Do not change any file.
 
-Today: add the comment "Claim Auto Transfer from ..." to the new claim, clean up the code, and continue fixing the counting numbers.
+Task (IHS-7361): check the journey audit trail in the code against these 4 required messages, then propose the smallest change.
+
+1. First sequence claim of a journey:
+   "Claim in condition of auto create - First Sequence Claim, JourneyId:[JRN0000001]"
+   When: sequence = 1, first time claim status becomes CLAIM_RECEIVED. Written on that claim.
+2. Next claim will be auto created:
+   "Claim auto create next sequence [2] [CS] with remaining reimbursement amt, JourneyId:[JRN0000001]"
+   When: after Confirm & Close, conditions pass and the new claim is created. Written on the PREVIOUS (existing) claim, pointing to the next sequence.
+3. No next claim:
+   "Claim not auto create next sequence [2], end of journey, JourneyId:[JRN0000001]"
+   When: after Confirm & Close, the claim is not in condition to auto create the next claim. Written on the existing claim.
+4. New auto created claim:
+   "Claim continue auto create by [CS] + [C500110590/1], JourneyId:[JRN0000001]"
+   When: the new claim is created. Written on the NEW claim, pointing back to the previous claim.
+
+[2] = next sequence number, [CS] = business line of that sequence in message 2, and of the previous sequence in message 4.
+
+Report:
+A) Which method writes the audit trail / workflow trail shown on the claim, its parameters (caseId, claimNo, user), and examples of similar callers.
+B) For each message: already written or not (file, class.method, line, exact current text), and the gap.
+C) Every exit of the engine where no next claim is created (stop, drop, skip, failure): does message 3 apply to it? List the reason for each. Include a journey that ends right after sequence 1.
+D) Where to add messages 2 and 4 in AutoTransferEngine: inside the transaction or after commit, and whether the new case is ready to receive a trail at that point.
+E) How to avoid writing the same message twice (repeated status updates or repeated engine runs).
+F) Proposed change: File | Class.method | What changes | Why. Minimum new code, reuse existing methods, no new class/DTO/helper.
+
+Rules for the later implementation: follow the team code convention; LOG.info with prefix "[Auto Transfer]" including claimNo + occurrence, journeyId and sequenceNo; no personal data; no unit tests; no commit or git commands.
+
+Mark every point as "read in code" or "assumption".
