@@ -1,21 +1,15 @@
-Task: In the auto claim transfer engine, add ONE system comment to the newly created claim (IHS-7361).
+The "Claim Automation Comment" row already exists in COMMONCODE (category 'Comment', code name 'CommentType'). Continue with Step 2.
 
-Spec:
-- Text: "Claim Auto Transfer from {BusinessLine}: {ClaimNo}/{Occurrence}"
-  Example: "Claim Auto Transfer from CS: C00000001/01" (occurrence shown with 2 digits).
-- {BusinessLine}, {ClaimNo}, {Occurrence} all belong to the PREVIOUS claim (the one that triggered the transfer). Take BusinessLine from the previous journey sequence row.
-- Category: "Claim Automation Comment".
-- Creator: the same engine/system user used by the existing comment copy. Date: creation time.
-- Only the engine flow (AutoTransferEngine.createNextClaim). Do not change manual Copy All / Copy Remain / Copy Deduct.
+Category lookup:
+- Read it with the existing master data lookup (CachingMasterDataHelper), the same way the team already reads comment types. No new query, no new SystemConfig key, no DB script.
+- If existing code already has a convention for picking one specific comment type, follow it and tell me which one. Otherwise match CODEDESC "Claim Automation Comment" (trimmed, ignore case) and use its CODEVALUE.
+- If the row is not found, LOG.info the reason and skip only the auto comment. Claim creation must not fail.
 
-Step 1 - check first:
-- How comment categories are defined (enum, lookup table, system config) and whether "Claim Automation Comment" exists.
-- Which existing method saves a claim comment, and how the current comment copy in createNextClaim uses it.
-If the category does not exist, or adding it needs a DB script or config change, STOP and report. Do not invent a category code and do not change code.
-
-Step 2 - implement (only if the category exists):
-- Reuse the existing comment save method, in the same transaction and with the same error handling as the current comment copy.
-- Keep the current copy of old comments, but EXCLUDE comments of category "Claim Automation Comment" from it, so each new claim has only one auto comment, pointing to its direct previous claim.
+Comment:
+- Text: "Claim Auto Transfer from {BusinessLine}: {ClaimNo}/{Occurrence}", example "Claim Auto Transfer from CS: C00000001/01" (occurrence shown with 2 digits).
+- All three values belong to the PREVIOUS claim; take BusinessLine from the previous journey sequence row.
+- Only in AutoTransferEngine.createNextClaim. Save it through the same path as the current comment copy (setClaimComments -> writeClaim), with the same engine user.
+- Keep the current copy of old comments, but exclude comments of this auto category from it.
 
 Rules:
 - Follow the team code convention (see similar classes). Helpers that are not component-scanned are registered as @Bean in CMiCRootConfig and injected with @Autowired; use @Qualifier only when several beans exist.
