@@ -1,0 +1,23 @@
+Refactor AutoTransferEngine.createNextClaim for readability. This is a PURE refactor: no behaviour change.
+
+Target:
+- createNextClaim only does checks/validation and calls the main processing steps in order. It should read like a short list of steps.
+- Move each step into its own private method in the same class, for example: validate and lock the next sequence, prepare the copied claim, build the comments (copy old comments + auto comment), create the Case360 case and write the claim, link the next sequence, register the after-commit actions. Adjust the split and names to what the code really does.
+- Each method does one thing, with a clear name and as few parameters as possible.
+
+Must stay exactly the same:
+- Order of operations. In particular, everything read before createWork must stay before createWork, so a read failure leaves no Case360 case.
+- Transaction boundary: same transaction, no new @Transactional annotations.
+- Exception behaviour, rollback, lock handling and after-commit / after-completion registration.
+- Conditions, early returns, values written and log messages (same level, prefix and fields).
+
+Rules:
+- Follow the team code convention. Keep the methods in AutoTransferEngine: no new class, DTO or helper.
+- No refactor outside createNextClaim and the methods you extract from it.
+- No unit tests. Do not commit or run git commands.
+
+Output:
+A) Table: Method (approx. line) | New/Changed | What moved into it | Why
+B) The final createNextClaim body
+C) Anything not compiled or not verified, and any place where behaviour could differ
+D) Manual UAT steps to confirm nothing changed
