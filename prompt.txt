@@ -1,9 +1,26 @@
-Hi, may I confirm one point? Journey: sequence 1 = IB, sequences 2 and 3 = CS. The IB claim ends with status 80 (Deduct Completed).
+IHS-7361. Check the current code, then fix only if it differs from the rule below.
 
-The status logic sheet shows sequence 1 and the journey = DEDUCT_COMPLETED.
+Rule (current team decision, BA confirmation still pending):
+- The auto-transfer engine may create the next claim or set following sequences to DROP only when the current claim status is 65, 70 or 93.
+- For any other status (80 Deduct Completed, 81 Deduct Reversed, 91, 95, 97, claim received / error, pending decision) the engine stops: no new claim, no DROP, following sequences stay PENDING, journey counters and journey status are not changed by the engine.
 
-For sequences 2 and 3, which one is correct?
-a) Keep PENDING, and the user handles them manually (FSD 3.4.4)
-b) Change to DROP (status logic sheet, row 1)
+Step 1 - report first:
+A) Every place that calls the auto-transfer engine, and which claim statuses reach it (file, method, approximate line). Include what happens for status 80 from settlement and from settle provider payment.
+B) Inside the engine: where the status is checked, and whether any path can create a claim or write DROP for a status other than 65/70/93.
+C) Any other code outside the engine that can set following sequences to DROP or change them for these statuses.
+D) What the status hook (ClaimJourneyServiceImpl) does today for status 80 on sequence 1 and the journey. Report only.
 
-Thank you.
+Step 2 - change code only if B shows that the rule is broken, or if the engine stops for these statuses without a log:
+- Change only the auto-transfer engine classes. If a fix is needed elsewhere (status hook, settlement code), do not change it; report it.
+- If the code already follows the rule, change nothing and say so.
+- Follow the team code convention and the style of similar classes. Minimum new code, reuse existing methods and constants, no new class/DTO/helper, no refactor.
+- Every early return must have LOG.info with the prefix "[Auto Transfer]", including claimNo, occurrence, claim status and the reason (journeyId/sequenceNo if already available). No personal data, no logging in loops. Errors: LOG.error with the exception.
+- Do not change the behaviour for 65, 70 and 93. No unit tests. Do not commit and do not run any git command.
+
+Output:
+A) Table: File | Class.method | New/Changed | What changed (before -> after, approx line) | Why
+B) Existing code reused
+C) Anything not compiled or not verified
+D) Manual UAT for status 80: SELECT SQL before and after, the action on screen, expected result and expected log line.
+
+Mark every finding as "read in code" or "assumption".
