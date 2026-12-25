@@ -1,19 +1,11 @@
-REPORT ONLY. Do not change any file, do not run git or any command.
+Hi [BA name],
 
-I need SQL Server SELECT queries to find test claims in UAT that are on an IB policy with a deductible.
+Thank you for your answer. Could you please help me confirm a few points about the COMPLETEDSEQUENCE counter?
 
-Read the code (entities, repositories, Deduct Inquiry screen, policy popup) to confirm:
-- Where the deductible of a plan is stored (PLAN.DEDUCTLIMIT, DEDUCTIND = 'Y') and how it links to a claim.
-- Where the deduct amount of a claim is stored (for example DEDUCTR2_AMOUNT) and its join keys.
-- How an IB claim or policy is told apart from a CS one.
+1. My understanding is that DROP sequences should not be counted as completed. For example, if a journey has 3 sequences, 2 are completed and 1 is dropped, COMPLETEDSEQUENCE should be 2. Is that correct?
 
-Then give me:
-1. Claims on an IB policy with a deduct amount > 0: claimNo, occurrence, claimStatus, policyNo, total billed, deduct amount. Newest first, TOP 50.
-2. IB policies with a deduct plan where the accumulated deduct is still below the limit (usable for a new test claim): policyNo, limit, accumulated, remaining. Only if the limit can be read from the database; if it comes from an external system, say so.
+2. Should NOT_APPLICABLE sequences also be excluded from the count?
 
-Rules:
-- Use only table and column names verified in the code, and join exactly as the code does.
-- SELECT only. No customer personal data columns (name, national ID, birth date).
-- If something cannot be confirmed, say which part is an assumption.
+3. For a declined claim, you mentioned that the sequence status is "completed". Currently the system shows DECLINED. Should we keep DECLINED (and still count it as completed), or change the status to COMPLETED?
 
-Output: the queries in code blocks, then one short line per query saying what was verified and what was not.
+Thank you very much, and please let me know if I have misunderstood anything.
