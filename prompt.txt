@@ -1,16 +1,9 @@
-OK, implement your proposal with these decisions.
+Hi ,
 
-1. FINISHED_SEQUENCE_STATUSES = COMPLETED, DECLINED, NOT_APPLICABLE, DROP. Do not include ERROR, MANUAL_SUPPORT, REVERSED, CANCELLED, PENDING or UNDER_ASSESSMENT. Add a short comment that this set is not confirmed by the BA yet. Do not change the existing terminalStatuses list in the hook.
-2. CURRENTSEQUENCENO = highest SEQUENCENO among rows that have a CLAIMNO. If no row has one, leave the current value unchanged. Ignore rows with null SEQUENCENO.
-3. refreshJourneyProgress must never break the caller: the hook runs inside the settlement transaction. Catch exceptions inside the method and LOG.error(message, throwable) with claimNo, occurrence and journeyId. Tell me if any failure could still mark the outer transaction rollback-only despite the catch.
-4. Reload the journey and sequence rows by id inside the method. Do not pass in old entities.
-5. Hook: add only the single call after the sequence update. No other change to the hook.
-6. Engine: add the call in the DROP branch and in createNextClaim after the next sequence is linked.
-7. Log with LOG.info, prefix "[Auto Transfer]": claimNo, occurrence, journeyId, old and new values. Log every early return with the reason.
-8. Smallest change possible, follow team conventions, no new DTO or helper class, no unit tests, no backfill of old journeys, do not commit, do not run git.
+FR-13 point 4 says "System brings/added comment to auto created sequence claim." Which one is correct?
 
-Output:
-A) Table: File | Class.method | New/Modified | What changed (before -> after) | Why, with line numbers.
-B) Code reused.
-C) Anything not compiled or not verified.
-D) Manual UAT steps with SQL before/after and expected values using the rules above.
+A) Brings: copy the existing comments from the previous claim to the new claim.
+B) Added: create a new system comment on the new claim (for example, "Claim Auto Transfer from IB: C00000001/01").
+C) Both: copy the existing comments and also add the system comment.
+
+Please confirm A, B, or C.
