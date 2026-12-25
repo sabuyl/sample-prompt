@@ -1,15 +1,9 @@
-REPORT ONLY (IHS-7361). Do not change any file, do not run git or any command.
+Hi, may I confirm one point? Journey: sequence 1 = IB, sequences 2 and 3 = CS. The IB claim ends with status 80 (Deduct Completed).
 
-Goal: before a UAT test, I need to know the remaining deductible of one IB policy (OL), using the same logic as the Deduct Inquiry screen.
+The status logic sheet shows sequence 1 and the journey = DEDUCT_COMPLETED.
 
-Please report:
-A) How Deduct Inquiry gets its figures: screen -> endpoint -> service -> query, with file, method and approximate line. Say clearly if any figure (for example the deductible limit) comes from an external/core system instead of the CMIC database.
-B) The tables and columns used, and the meaning of CLAIMPAYMENT.DEDUCTAMT versus DEDUCTR2_AMOUNT in CLAIMPAYMENTWORKING / CLAIMPAYMENTWORKINGDEDU. Which claim statuses are counted (80, 65, 70, 93, 95, 97)? Is the accumulation per policy, per claim, per policy year or per person?
-C) SELECT-only SQL, parameter :policyNo, that returns:
-   1. the deductible limit (only if it is stored in the database),
-   2. the accumulated deductible per claim (claimNo, occurrence, claimStatus, admission date, amount),
-   3. the total accumulated and the remaining amount.
-   Use only table and column names verified in the code or entities.
-D) What decides whether a settled claim with a deductible ends in status 80, 65 or 93, with file and line.
+For sequences 2 and 3, which one is correct?
+a) Keep PENDING, and the user handles them manually (FSD 3.4.4)
+b) Change to DROP (status logic sheet, row 1)
 
-Reuse the existing query or repository logic; do not invent a formula. Mark every point as "read in code" or "assumption".
+Thank you.
