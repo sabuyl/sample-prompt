@@ -1,4 +1,15 @@
-SELECT JOURNEYID, SEQUENCENO, BUSINESSCODE, SEQUENCESTATUS, CLAIMNO, OCCURRENCE
-FROM CLAIMJOURNEYSEQUENCE
-WHERE JOURNEYID = 'JRN0000113'
-ORDER BY SEQUENCENO;
+REPORT ONLY (IHS-7361). Do not change any file, do not run git or any command.
+
+Goal: before a UAT test, I need to know the remaining deductible of one IB policy (OL), using the same logic as the Deduct Inquiry screen.
+
+Please report:
+A) How Deduct Inquiry gets its figures: screen -> endpoint -> service -> query, with file, method and approximate line. Say clearly if any figure (for example the deductible limit) comes from an external/core system instead of the CMIC database.
+B) The tables and columns used, and the meaning of CLAIMPAYMENT.DEDUCTAMT versus DEDUCTR2_AMOUNT in CLAIMPAYMENTWORKING / CLAIMPAYMENTWORKINGDEDU. Which claim statuses are counted (80, 65, 70, 93, 95, 97)? Is the accumulation per policy, per claim, per policy year or per person?
+C) SELECT-only SQL, parameter :policyNo, that returns:
+   1. the deductible limit (only if it is stored in the database),
+   2. the accumulated deductible per claim (claimNo, occurrence, claimStatus, admission date, amount),
+   3. the total accumulated and the remaining amount.
+   Use only table and column names verified in the code or entities.
+D) What decides whether a settled claim with a deductible ends in status 80, 65 or 93, with file and line.
+
+Reuse the existing query or repository logic; do not invent a formula. Mark every point as "read in code" or "assumption".
