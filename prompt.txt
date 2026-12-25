@@ -1,32 +1,19 @@
-Implement the journey audit trail messages 2, 3 and 4 (IHS-7361), based on your report.
+REPORT ONLY. Do not change any file, do not run git or any command.
 
-Exact texts (values in square brackets are filled in, the brackets stay):
-- Message 2: "Claim auto create sequence [2] [CS] with remaining reimbursement amt, JourneyId:[JRN0000001]."
-  [2] = next sequence number, [CS] = BUSINESSCODE of the next sequence.
-  Written on the PREVIOUS claim's case.
-- Message 3: "Claim not auto create next sequence [2], end of journey, JourneyId:[JRN0000001]."
-  Written on the previous claim's case, in the DROP branch. It REPLACES the current DROP text.
-- Message 4: "Claim continue auto create by [CS] + [C500110590/1], JourneyId:[JRN0000001]."
-  [CS] = BUSINESSCODE of the previous sequence, then previous claimNo/occurrence, occurrence NOT padded.
-  Written on the NEW claim's case.
+I need SQL Server SELECT queries to find test claims in UAT that are on an IB policy with a deductible.
 
-Decisions:
-- Messages 2 and 4 are written AFTER COMMIT only (never if the transaction rolls back), in the existing after-commit step of the new claim. A failure is logged and does not stop the other message or the case update/unlock. A failed case update must not stop the messages.
-- Message 2 is also written for a declined previous claim (PROCEED_COPY_CLAIM).
-- Message 3 stays where the DROP trail is written today.
-- No message when there is no next sequence, or when creation is skipped and the next sequence stays PENDING.
-- Message 1 (ClaimJourneyServiceImpl) is NOT changed.
-- The claim comment "Claim Auto Transfer from ..." is NOT changed.
+Read the code (entities, repositories, Deduct Inquiry screen, policy popup) to confirm:
+- Where the deductible of a plan is stored (PLAN.DEDUCTLIMIT, DEDUCTIND = 'Y') and how it links to a claim.
+- Where the deduct amount of a claim is stored (for example DEDUCTR2_AMOUNT) and its join keys.
+- How an IB claim or policy is told apart from a CS one.
+
+Then give me:
+1. Claims on an IB policy with a deduct amount > 0: claimNo, occurrence, claimStatus, policyNo, total billed, deduct amount. Newest first, TOP 50.
+2. IB policies with a deduct plan where the accumulated deduct is still below the limit (usable for a new test claim): policyNo, limit, accumulated, remaining. Only if the limit can be read from the database; if it comes from an external system, say so.
 
 Rules:
-- Follow the team code convention (see similar classes). Helpers that are not component-scanned are registered as @Bean in CMiCRootConfig and injected with @Autowired; use @Qualifier only when several beans exist.
-- Minimum new code: reuse the current trail method as one generic method with the message as a parameter. No new class, DTO or helper, no refactor outside scope.
-- If a business code is blank, skip that message and LOG.info the reason.
-- Logging: LOG.info with prefix "[Auto Transfer]" for key conditions and every early return; LOG.error(String, Throwable) for exceptions. Each line has claimNo + occurrence, plus journeyId/sequenceNo and caseId. No personal data, no logging in loops.
-- No unit tests. Do not commit or run git commands. Do not change other existing behaviour.
+- Use only table and column names verified in the code, and join exactly as the code does.
+- SELECT only. No customer personal data columns (name, national ID, birth date).
+- If something cannot be confirmed, say which part is an assumption.
 
-Output:
-A) Table: File | Class.method (approx. line) | New/Changed | What changed (before -> after) | Why
-B) Reused code
-C) Anything not compiled or not verified
-D) Manual UAT steps: how to trigger each message, which claim's trail to check, expected text
+Output: the queries in code blocks, then one short line per query saying what was verified and what was not.
