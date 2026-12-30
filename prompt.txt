@@ -1,12 +1,26 @@
-REPORT ONLY. Do not edit code, do not run git, do not change any data.
+REPORT ONLY. Do not edit code, do not run git, do not change any data, do not call lock, unlock or route endpoints.
 
-Hypothesis: cases 1500336 and 1500363 stay at state 100 in ManualReview because the route after the callback is sent with the wrong userId, not the user who clicked Confirm & Close.
+Analyse from the source code how a claim case is routed after Confirm & Close.
 
-Find:
-1. How the userId for routeOn is chosen in the FWA/unpend callback flow ("auto switch to user ..."): file, method, line, and the source of that value.
-2. Where the user who clicked Confirm & Close is stored (claim, case, audit trail), if anywhere.
-3. From the local log, the userId of the Confirm & Close click and the userId sent to routeOn, for both cases. Mask them as user A, user B.
-4. Whether any evidence shows that the userId affects the Case360 state. Compare with a case that reached state 200.
-5. Whether the hypothesis is supported, rejected or not provable, and why.
+Context:
+- An engine-created claim (journey sequence 2) is blocked from auto-settle by the guard in ClaimHelper.processIPDSettle. Claim status stays 25.
+- Cases 1500336 and 1500363 were routed with DONE and destination "Medical" while at activity Pending. They reached ManualReview with destination Medical and looped at state 100. A Case360 team member says ManualReview cannot go to Medical.
+- Expected behaviour: the blocked claim continues like a normal claim that was not auto-settled, and an assessor can open it (state 200 or 210).
 
-Output: a table per case, then the conclusion with not-verified points. No personal data.
+Tasks:
+1. Trace the flow from Confirm & Close (confirmMedical) through the AI/FWA callbacks to the routing branch in ClaimRest (~L2363-2400). Quote the key conditions and routeOn lines.
+2. For each path, state which Case360 activity the case is at when routing runs, the dispatch and destination sent, and the next activity:
+   a. no pend
+   b. FWA pend, then unpend, then callback
+   c. callback while the case is still at Pending
+3. Use WorkflowEnum to list every valid dispatch from DataEntry, Pending, MedicalReview and ManualReview.
+4. Find how other code routes a case that is at Pending (dispatch and destination).
+5. Does a normal claim (not in a journey) that is not auto-settled take the same path and hit the same problem?
+6. Propose the correct route for each activity. Do not write code. Mention the smallest possible change and its effect on normal claims.
+
+Output:
+A) flow diagram
+B) table: path | activity | dispatch | destination | next activity | file/line
+C) whether this is existing behaviour or caused by the guard
+D) proposed correct route and risks
+E) not verified points
