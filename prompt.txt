@@ -1,0 +1,21 @@
+REPORT ONLY. Do not edit code, do not run git, do not commit, do not change any data in any database or workflow system.
+
+Context: claim C500112398, occurrence 1, journey JRN0000142, sequence 2, Case360 caseId 1500336.
+The auto-settle guard skipped settlement (log at 2026-12-30 10:56:27, "[Auto Transfer] processIPDSettle ... auto-settle skipped").
+Audit trail: 10:56:27 "Route On Pending[DONE:Medical]" by user asnpac0, then 10:56:34 "ManualReview ownership changed from asnpac0 to" (empty).
+Claim status is 25. The case cannot be opened from the UI.
+
+Tasks:
+1. Trace the code after processIPDSettle returns "not settled" in this callback (ClaimRest, FWA result callback): which route is sent to Case360, with file, method and line.
+2. From the code and configuration, explain what route "Medical" from activity "Pending" leads to (next activity, queue, assigned role or user).
+3. Find the current state of case 1500336 in the local log (activity, state, owner, lockType), for example from getClaimStatus responses after 10:56:27. Quote the lines. If the log does not show it, give the read-only request or SQL I can run.
+4. Find which UI page opens a case in that activity, and every condition that can block opening it (activity, state, lock, owner, user permission, assignment queue). File, method, line for each.
+5. Say which of those conditions most likely blocks this case, and how to verify it without changing data.
+
+Output:
+A) table: step | file / class.method / line | what happens
+B) current case state with evidence
+C) blocking conditions, most likely first
+D) not verified points
+
+Do not include personal data or personal names in the output.
