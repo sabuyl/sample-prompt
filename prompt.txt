@@ -1,18 +1,17 @@
 REPORT ONLY. Do not edit code, do not run git, do not commit, do not change any data.
 
-The auto-settle guard in ClaimHelper.processIPDSettle (isLinkedToLaterJourneySequence) returns "not settled" for claims linked to a journey sequence greater than 1. The Confirm & Close path is tested and works.
+The auto-settle guard in ClaimHelper.processIPDSettle (isLinkedToLaterJourneySequence) returns "not settled" for claims linked to a journey sequence greater than 1. The Confirm & Close path is tested and works. The Smart Claim data entry bypass path is out of scope: Smart Claim does not send updates for auto-created claims.
 
-Check the three other callers:
+Check only these two callers:
 1. Check Coverage pop-up (OPD Simplify)
-2. Smart Claim data entry bypass
-3. iClaim STP
+2. iClaim STP
 
 For each caller:
 a. File, class.method, line of the call to processIPDSettle.
 b. What the code does with the returned value (quote the condition).
 c. What happens today when the guard returns "not settled": claim status, STPIND, case route (activity, dispatch, destination), message to the user or partner system.
-d. Can an engine-created claim (status 10, waiting in Data Entry) really reach this caller? YES / NO / NOT VERIFIED, with the reason.
-e. Smallest possible change so the case continues like a normal not-settled claim. The behaviour must change only when the guard blocks. Do not write code.
+d. Can an engine-created claim (status 10, waiting in Data Entry) really reach this caller? Consider channel, phase, IPD/OPD, Cash/Cashless and any flag set at claim creation. YES / NO / NOT VERIFIED, with the reason and the condition line.
+e. If YES: smallest possible change so the case continues like a normal not-settled claim. The behaviour must change only when the guard blocks. Do not write code.
 
 Output:
 A) table per caller
