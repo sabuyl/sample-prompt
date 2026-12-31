@@ -1,22 +1,22 @@
-Task: handle the Check Coverage (OPD Simplify) path for auto-created claims. Scope: Cash claims from iClaim are supported; iCare is not.
+TASK: Restructure the attached Excel test result file so that each test case has its own sheet with space for screenshot evidence. Update the attached file in place. Do not create a new workbook. Do not modify source code. Do not run git commands. Do not commit.
 
-STEP 1 (check first, report before editing):
-In ClaimRest.checkCoverage (~L9515-9660), can an engine-created claim (status 10, Cash, iClaim channel 05) go down the non-iClaim branch that deletes a C-claim with status below 65 (~L9536)? Show which field sets isiClaim, where it comes from, and its value for an engine-created claim. If the claim can be deleted, STOP and report only; do not edit anything.
+RULES
+- Read the current file and use its content as the only source. It may contain manual edits, so do not regenerate it from an older generator script.
+- Do not change the wording of any scenario, precondition, step or expected result.
+- Do not change any status or result. Never mark a case as passed.
+- If the file already contains images, or anything your library cannot keep when saving, stop and tell me before writing.
 
-STEP 2 (only if Step 1 shows no deletion risk):
-In ClaimHelper.processClaimOpd, at the OPD autopay condition (~L6209), add: the claim is not linked to a journey sequence greater than 1. Reuse isLinkedToLaterJourneySequence(claimNo, occurrence).
-- Call it only after the other autopay conditions have matched, so normal claims that do not match get no extra lookup.
-- A blocked claim must follow the existing "autopay not matched" path: no settlement, no NDID call, no autopay SMS, no IPP thread.
-- Lookup errors are not swallowed.
-- Log with LOG.info, prefix "[Auto Transfer]", including claimNo, occurrence, and journeyId/sequenceNo if available, when autopay is skipped. No personal data.
+LAYOUT
+1. One sheet per test case, named by case ID (BA-01, BA-02, ...), placed after "Summary" in ID order.
+2. Top of each case sheet, label in column A and value in a wide merged area:
+   Scenario, Preconditions, Steps, Expected result, Actual result, Status (dropdown: Pass / Fail / Not run), Claim No (evidence), Test date.
+3. Below it, an "Evidence" section:
+   - One block per step of that case: a title row "Step N - <step text>", a "Note:" row, then about 20 empty rows for pasting a screenshot.
+   - A final block "Data check (SQL result)" with the related query IDs from "Tester SQL", then about 20 empty rows.
+4. Each case sheet: a "Back to Summary" link, wrapped text, readable row heights, landscape, fit to page width.
+5. "Summary" sheet: keep the same columns and rows. Make each ID a link to its sheet. "Actual result", "Status", "Claim No" and "Test date" must be formulas that read from the case sheet, showing blank when the cell is empty, so values are entered only once. Move any value already filled in Summary to the case sheet first.
+6. Keep "Scope notes" and "Tester SQL" unchanged.
 
-Rules:
-- Follow team code conventions. Smallest change possible: no new class, DTO or helper, no refactoring.
-- Do not change behaviour for claims that are not blocked.
-- No unit tests. No git commands, no commit.
-
-Output:
-A) table: file | class.method | line | before -> after | why
-B) reused code
-C) not compiled or not verified points
-D) manual test steps with SQL before and after
+REPORT BACK
+- Sheets created and number of step blocks in each.
+- Anything that was not preserved, or that you could not verify.
