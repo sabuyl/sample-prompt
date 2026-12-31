@@ -1,22 +1,16 @@
-TASK: Restructure the attached Excel test result file so that each test case has its own sheet with space for screenshot evidence. Update the attached file in place. Do not create a new workbook. Do not modify source code. Do not run git commands. Do not commit.
+TASK: Investigation only. Do not change any code. Do not run git commands. Do not commit.
+
+CONTEXT
+Journey JRN0000155. Sequence 1 claim C500112439/1 (CS, OPD, Cash) is Declined and went to OPD Simplify. The engine then created sequence 2 claim C500112443/1 (CS), which is in Data Entry. The log is attached. Our understanding is that auto-created claims intentionally stay in Data Entry.
+
+QUESTIONS
+1. Confirm from code and log that the engine does not route the new claim beyond Data Entry. Give file, method and line.
+2. When the user clicks Confirm & Close on this sequence 2 claim, where is it routed? List the conditions that decide OPD Simplify vs other activities, and the value of each condition for this claim.
+3. On that Confirm & Close path, can the claim be settled or declined automatically? State whether the sequence > 1 guard is reached (processClaimOpd / processIPDSettle).
+4. Insured person: the sequence 2 claim appears to belong to a different person than sequence 1. From code and log, show how the person was selected for the sequence 2 policy: search inputs, number of rows returned, filters applied, which row was taken and why.
 
 RULES
-- Read the current file and use its content as the only source. It may contain manual edits, so do not regenerate it from an older generator script.
-- Do not change the wording of any scenario, precondition, step or expected result.
-- Do not change any status or result. Never mark a case as passed.
-- If the file already contains images, or anything your library cannot keep when saving, stop and tell me before writing.
+- Mark each statement CONFIRMED (code or log) or INFERRED.
+- Do not print names, national IDs, dates of birth or other personal data. Refer to rows by index and IDs.
 
-LAYOUT
-1. One sheet per test case, named by case ID (BA-01, BA-02, ...), placed after "Summary" in ID order.
-2. Top of each case sheet, label in column A and value in a wide merged area:
-   Scenario, Preconditions, Steps, Expected result, Actual result, Status (dropdown: Pass / Fail / Not run), Claim No (evidence), Test date.
-3. Below it, an "Evidence" section:
-   - One block per step of that case: a title row "Step N - <step text>", a "Note:" row, then about 20 empty rows for pasting a screenshot.
-   - A final block "Data check (SQL result)" with the related query IDs from "Tester SQL", then about 20 empty rows.
-4. Each case sheet: a "Back to Summary" link, wrapped text, readable row heights, landscape, fit to page width.
-5. "Summary" sheet: keep the same columns and rows. Make each ID a link to its sheet. "Actual result", "Status", "Claim No" and "Test date" must be formulas that read from the case sheet, showing blank when the cell is empty, so values are entered only once. Move any value already filled in Summary to the case sheet first.
-6. Keep "Scope notes" and "Tester SQL" unchanged.
-
-REPORT BACK
-- Sheets created and number of step blocks in each.
-- Anything that was not preserved, or that you could not verify.
+OUTPUT: a short table per question, then anything you could not verify.
