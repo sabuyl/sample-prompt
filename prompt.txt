@@ -1,83 +1,22 @@
-TASK: Simplify the case sheets in the attached Excel test result file so that each sheet only shows the evidence that auto claim transfer works as required. Update the file in place. Do not create a new workbook. Do not modify source code. Do not run git commands. Do not commit.
+TASK: Change the picture blocks in the attached Excel test file to show a step-by-step flow. Update this file. Do not make a new file. Do not change source code. Do not use git.
 
 RULES
-- Keep sheet names, sheet order, the "Summary" sheet with its links and formulas, "Scope notes" and "Tester SQL".
-- Do not change the wording of scenarios or expected results.
-- Do not change any status or result. Never mark a case as passed.
-- If any case sheet already contains images or typed notes, or anything your library cannot keep when saving, stop and tell me before writing.
+- Change only the picture blocks on the case sheets. Keep everything else, including "Summary" links and formulas.
+- Do not change any status or result.
+- If a sheet already has pictures or notes, or saving would lose something, stop and tell me first.
+- Use simple English.
+- Each step has a title "Step N - ...", a "Note:" line and about 20 empty rows.
 
-LAYOUT OF EACH CASE SHEET
-1. "Back to Summary" link.
-2. ID, Scenario, Expected result, Actual result, Status, Claim No, Test date.
-3. Remove the Preconditions and Steps rows from the case sheets only, and remove all step blocks.
-4. Add the evidence blocks below. Each block has a title row, a "Note:" row and about 20 empty rows for a screenshot.
-5. Keep the Summary formulas pointing to the correct cells after rows move.
+STEPS (case number = sheet order)
 
-EVIDENCE BLOCKS (case number = order of the case sheets)
+01: Submit the claim | Journey before Confirm & Close | Eligibility screen before Confirm & Close | Old claim status after Confirm & Close | New claim is created, in Data Entry | Money left to pay on the new claim | Journey after
+02: Old claim data and new claim data | Documents of both claims | Bill items (with 2.6) and total | System comment | History of both cases
+03: Journey before | New claim in Data Entry before Confirm & Close | Claim status after Confirm & Close | Log: auto payment was skipped | Where the case went
+04: Submit the claim | Journey before | Data Entry before Confirm & Close | Claim is paid by the system | Journey after
+05: Journey before | Eligibility screen of the new claim before Confirm & Close | Claim status after | Next claim, or step is Dropped | Journey after | Case history
+06: Submit the claim | Journey before | Eligibility screen before declining | Claim is Declined | New claim with full bill | Documents and system comment | Journey after
+07 and 08: Submit the claim | Journey before | Eligibility screen before Confirm & Close | New claim on the next policy | Insured person on the new claim | Bill items (with 2.6) and documents | Journey after
+09: Submit the claim | Journey before | Claim is set to "Not applicable" | No new claim | Journey after
+10: Submit the claim with auto transfer off | Journey before | Eligibility screen before Confirm & Close | Claim is paid | No new claim
 
-Case 01
-- New claim created on the next policy, waiting in Data Entry
-- Remaining amount: previous claim vs new claim
-- Billing items on the new claim, including group 2.6, and total billed
-- Documents on the new claim
-- Journey statuses and counters
-
-Case 02
-- Claimant and medical data: previous claim vs new claim
-- Documents: previous claim vs new claim
-- Billing items on the new claim, including group 2.6, and total billed
-- System comment on the new claim
-- Audit trail of the previous case
-- Audit trail of the new case
-
-Case 03
-- Claim status after Confirm & Close (not settled, not declined automatically)
-- Log proof that auto-settle was skipped
-- Where the case went after Confirm & Close
-
-Case 04
-- Previous claim settled automatically
-- Journey continues: next claim or Dropped sequence
-
-Case 05
-- Manual settle of the new claim
-- Next claim created, or journey completed with Dropped sequence
-- Billing items and documents on the next claim (if created)
-- Journey statuses and counters
-- Audit trail
-
-Case 06
-- Previous claim declined
-- New claim with the full bill, including group 2.6
-- Documents on the new claim
-- System comment on the new claim
-- Journey statuses and counters
-
-Case 07
-- New claim on the individual (IB) policy
-- Correct insured person on the new claim
-- Billing items on the new claim, including group 2.6, and total billed
-- Documents on the new claim
-- Journey statuses
-
-Case 08
-- New claim on the group (CS) policy
-- Correct insured person, certificate and member on the new claim
-- Billing items on the new claim, including group 2.6, and total billed
-- Documents on the new claim
-- Journey statuses
-
-Case 09
-- Previous claim set to Not applicable
-- No new claim created
-- Journey statuses
-
-Case 10
-- Journey setting: auto transfer flag = N
-- Previous claim settled
-- No new claim created
-
-REPORT BACK
-- Evidence blocks per sheet.
-- Confirmation that the Summary formulas and links still work.
-- Anything that was not preserved or that you could not verify.
+REPORT BACK: steps in each sheet, and anything you could not keep.
