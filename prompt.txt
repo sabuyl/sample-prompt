@@ -1,16 +1,6 @@
-TASK: Investigation only. Do not change any code. Do not run git commands. Do not commit.
+Hi, a question on auto-created claims for OPD.
 
-CONTEXT
-Journey JRN0000155. Sequence 1 claim C500112439/1 (CS, OPD, Cash) is Declined and went to OPD Simplify. The engine then created sequence 2 claim C500112443/1 (CS), which is in Data Entry. The log is attached. Our understanding is that auto-created claims intentionally stay in Data Entry.
+Example: sequence 1 is an OPD claim processed in OPD Simplify and declined. The system creates the sequence 2 claim by Copy All, and it goes to Data Entry (the same as manual Copy All today).
 
-QUESTIONS
-1. Confirm from code and log that the engine does not route the new claim beyond Data Entry. Give file, method and line.
-2. When the user clicks Confirm & Close on this sequence 2 claim, where is it routed? List the conditions that decide OPD Simplify vs other activities, and the value of each condition for this claim.
-3. On that Confirm & Close path, can the claim be settled or declined automatically? State whether the sequence > 1 guard is reached (processClaimOpd / processIPDSettle).
-4. Insured person: the sequence 2 claim appears to belong to a different person than sequence 1. From code and log, show how the person was selected for the sequence 2 policy: search inputs, number of rows returned, filters applied, which row was taken and why.
-
-RULES
-- Mark each statement CONFIRMED (code or log) or INFERRED.
-- Do not print names, national IDs, dates of birth or other personal data. Refer to rows by index and IDs.
-
-OUTPUT: a short table per question, then anything you could not verify.
+1. Is Data Entry correct for this OPD case?
+2. Or should the new OPD claim go to OPD Simplify instead?
