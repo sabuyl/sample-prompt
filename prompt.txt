@@ -1,22 +1,31 @@
-TASK: Change the picture blocks in the attached Excel test file to show a step-by-step flow. Update this file. Do not make a new file. Do not change source code. Do not use git.
+TASK: Add one new test case (case 11: Further claim) to the attached Excel test file. Update this file. Do not make a new file. Do not change source code. Do not use git.
 
 RULES
-- Change only the picture blocks on the case sheets. Keep everything else, including "Summary" links and formulas.
-- Do not change any status or result.
-- If a sheet already has pictures or notes, or saving would lose something, stop and tell me first.
+- The file has screenshots and notes. Keep all of them. Use Excel itself to edit. If you cannot, stop and tell me. Check the picture count before and after.
+- Do not change the other cases, their status or results.
 - Use simple English.
-- Each step has a title "Step N - ...", a "Note:" line and about 20 empty rows.
 
-STEPS (case number = sheet order)
+NEW CASE
+- New sheet after case 10, same layout and same ID naming pattern (number 11).
+- New row in "Summary" with a link and formulas like the other rows.
+- Status: Not run. Leave Actual result, Claim No and Test date empty.
 
-01: Submit the claim | Journey before Confirm & Close | Eligibility screen before Confirm & Close | Old claim status after Confirm & Close | New claim is created, in Data Entry | Money left to pay on the new claim | Journey after
-02: Old claim data and new claim data | Documents of both claims | Bill items (with 2.6) and total | System comment | History of both cases
-03: Journey before | New claim in Data Entry before Confirm & Close | Claim status after Confirm & Close | Log: auto payment was skipped | Where the case went
-04: Submit the claim | Journey before | Data Entry before Confirm & Close | Claim is paid by the system | Journey after
-05: Journey before | Eligibility screen of the new claim before Confirm & Close | Claim status after | Next claim, or step is Dropped | Journey after | Case history
-06: Submit the claim | Journey before | Eligibility screen before declining | Claim is Declined | New claim with full bill | Documents and system comment | Journey after
-07 and 08: Submit the claim | Journey before | Eligibility screen before Confirm & Close | New claim on the next policy | Insured person on the new claim | Bill items (with 2.6) and documents | Journey after
-09: Submit the claim | Journey before | Claim is set to "Not applicable" | No new claim | Journey after
-10: Submit the claim with auto transfer off | Journey before | Eligibility screen before Confirm & Close | Claim is paid | No new claim
+Scenario: Further claim on the sequence 2 claim at Confirm & Close.
 
-REPORT BACK: steps in each sheet, and anything you could not keep.
+Expected result:
+- After Confirm & Close, the Further claim popup shows (or the system does it by itself if auto further is on).
+- A new claim is made from the selected claim number, with the next occurrence.
+- The old sequence 2 claim is Cancelled.
+- Journey: sequence 2 now shows the new claim number. Sequence 1 does not change.
+- No new journey and no extra sequence.
+
+Steps (title "Step N - ...", "Note:" line, about 20 empty rows each):
+1. Sequence 2 claim created by the system, in Data Entry
+2. Journey before Confirm & Close
+3. Data Entry before Confirm & Close
+4. Further claim popup and selected claim
+5. Old claim is Cancelled
+6. New claim number and occurrence
+7. Journey after
+
+REPORT BACK: the new sheet and Summary row, and the picture count before and after.
