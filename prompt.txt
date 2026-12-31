@@ -1,6 +1,83 @@
-Hi, a question on auto-created claims for OPD.
+TASK: Simplify the case sheets in the attached Excel test result file so that each sheet only shows the evidence that auto claim transfer works as required. Update the file in place. Do not create a new workbook. Do not modify source code. Do not run git commands. Do not commit.
 
-Example: sequence 1 is an OPD claim processed in OPD Simplify and declined. The system creates the sequence 2 claim by Copy All, and it goes to Data Entry (the same as manual Copy All today).
+RULES
+- Keep sheet names, sheet order, the "Summary" sheet with its links and formulas, "Scope notes" and "Tester SQL".
+- Do not change the wording of scenarios or expected results.
+- Do not change any status or result. Never mark a case as passed.
+- If any case sheet already contains images or typed notes, or anything your library cannot keep when saving, stop and tell me before writing.
 
-1. Is Data Entry correct for this OPD case?
-2. Or should the new OPD claim go to OPD Simplify instead?
+LAYOUT OF EACH CASE SHEET
+1. "Back to Summary" link.
+2. ID, Scenario, Expected result, Actual result, Status, Claim No, Test date.
+3. Remove the Preconditions and Steps rows from the case sheets only, and remove all step blocks.
+4. Add the evidence blocks below. Each block has a title row, a "Note:" row and about 20 empty rows for a screenshot.
+5. Keep the Summary formulas pointing to the correct cells after rows move.
+
+EVIDENCE BLOCKS (case number = order of the case sheets)
+
+Case 01
+- New claim created on the next policy, waiting in Data Entry
+- Remaining amount: previous claim vs new claim
+- Billing items on the new claim, including group 2.6, and total billed
+- Documents on the new claim
+- Journey statuses and counters
+
+Case 02
+- Claimant and medical data: previous claim vs new claim
+- Documents: previous claim vs new claim
+- Billing items on the new claim, including group 2.6, and total billed
+- System comment on the new claim
+- Audit trail of the previous case
+- Audit trail of the new case
+
+Case 03
+- Claim status after Confirm & Close (not settled, not declined automatically)
+- Log proof that auto-settle was skipped
+- Where the case went after Confirm & Close
+
+Case 04
+- Previous claim settled automatically
+- Journey continues: next claim or Dropped sequence
+
+Case 05
+- Manual settle of the new claim
+- Next claim created, or journey completed with Dropped sequence
+- Billing items and documents on the next claim (if created)
+- Journey statuses and counters
+- Audit trail
+
+Case 06
+- Previous claim declined
+- New claim with the full bill, including group 2.6
+- Documents on the new claim
+- System comment on the new claim
+- Journey statuses and counters
+
+Case 07
+- New claim on the individual (IB) policy
+- Correct insured person on the new claim
+- Billing items on the new claim, including group 2.6, and total billed
+- Documents on the new claim
+- Journey statuses
+
+Case 08
+- New claim on the group (CS) policy
+- Correct insured person, certificate and member on the new claim
+- Billing items on the new claim, including group 2.6, and total billed
+- Documents on the new claim
+- Journey statuses
+
+Case 09
+- Previous claim set to Not applicable
+- No new claim created
+- Journey statuses
+
+Case 10
+- Journey setting: auto transfer flag = N
+- Previous claim settled
+- No new claim created
+
+REPORT BACK
+- Evidence blocks per sheet.
+- Confirmation that the Summary formulas and links still work.
+- Anything that was not preserved or that you could not verify.
